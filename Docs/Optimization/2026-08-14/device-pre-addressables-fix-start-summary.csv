@@ -1,0 +1,5 @@
+﻿"Build","Mode","Samples","TotalTimeMedianMs","TotalTimeMinMs","TotalTimeMaxMs","TotalTimeSampleSdMs","HostMedianMs","PssMedianKb","PssMinKb","PssMaxKb"
+"Baseline","Cold","5","275","266","313","18.9736659610103","337","615779","615057","617061"
+"Final","Cold","5","270","269","285","7.66159252375118","337","673685","671980","675895"
+"Baseline","Hot","5","31","29","33","1.58113883008419","102","661428","657436","664927"
+"Final","Hot","5","34","26","35","3.63318042491699","108","735590","734550","736488"

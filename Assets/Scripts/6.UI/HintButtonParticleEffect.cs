@@ -2,26 +2,22 @@ using UnityEngine;
 
 public class HintButtonParticleEffect : MonoBehaviour
 {
-    [SerializeField] private GameObject particlePrefab;
-    [SerializeField, Min(0.01f)] private float particleScale = 1f;
-    [SerializeField] private Vector2 screenOffset;
-    [SerializeField, Min(0.31f)] private float distanceFromCamera = 2f;
-    [SerializeField] private int sortingOrder = 1000;
+    [SerializeField] private Sprite particleSprite;
+    [SerializeField, Min(0f)] private float effectPadding = 180f;
+    [SerializeField, Min(0.1f)] private float cycleDuration = 1.35f;
+    [SerializeField, Min(1f)] private float baseRadius = 62f;
+    [SerializeField, Min(0f)] private float riseDistance = 42f;
 
     private RectTransform hintButtonRect;
-    private Canvas parentCanvas;
-    private Camera effectWorldCamera;
-    private GameObject particleInstance;
-    private ParticleSystem[] particleSystems;
-    private readonly Vector3[] hintButtonWorldCorners = new Vector3[4];
+    private RectTransform effectRect;
+    private HintButtonGuidanceGraphic guidanceGraphic;
     private bool isPlaying;
 
     private void Awake()
     {
         hintButtonRect = transform as RectTransform;
-        parentCanvas = GetComponentInParent<Canvas>();
-        EnsureEffectInstance();
-        StopParticles();
+        EnsureEffectGraphic();
+        ApplyPlaybackState();
     }
 
     private void OnEnable()
@@ -29,142 +25,92 @@ public class HintButtonParticleEffect : MonoBehaviour
         if (!Application.isPlaying)
             return;
 
-        EnsureEffectInstance();
-        UpdateEffectPosition();
+        EnsureEffectGraphic();
+        UpdateEffectRect();
         ApplyPlaybackState();
     }
 
     private void OnDisable()
     {
-        StopParticles();
+        if (guidanceGraphic != null)
+            guidanceGraphic.SetAnimating(false);
     }
 
     private void OnDestroy()
     {
-        StopParticles();
-        particleSystems = null;
+        if (guidanceGraphic == null)
+            return;
 
-        if (particleInstance != null)
-        {
-            Destroy(particleInstance);
-            particleInstance = null;
-        }
+        GameObject effectObject = guidanceGraphic.gameObject;
+        guidanceGraphic = null;
+        effectRect = null;
+        Destroy(effectObject);
     }
 
     private void LateUpdate()
     {
-        if (!isPlaying || particleInstance == null)
+        if (!isPlaying || guidanceGraphic == null)
             return;
 
-        UpdateEffectPosition();
+        UpdateEffectRect();
     }
 
     public void SetPlaying(bool shouldPlay)
     {
-        if (isPlaying == shouldPlay)
-            return;
-
         isPlaying = shouldPlay;
         if (!Application.isPlaying)
             return;
 
-        EnsureEffectInstance();
+        EnsureEffectGraphic();
         ApplyPlaybackState();
     }
 
-    private void EnsureEffectInstance()
+    private void EnsureEffectGraphic()
     {
-        if (particleInstance != null || particlePrefab == null)
+        if (guidanceGraphic != null || hintButtonRect == null || particleSprite == null)
             return;
 
-        particleInstance = Instantiate(particlePrefab);
-        particleInstance.name = $"{particlePrefab.name} (Hint Button)";
-        particleInstance.transform.localScale = Vector3.one * particleScale;
-        particleSystems = particleInstance.GetComponentsInChildren<ParticleSystem>(true);
+        GameObject effectObject = new GameObject(
+            "HintButtonGuidanceGraphic",
+            typeof(RectTransform),
+            typeof(CanvasRenderer));
+        effectObject.layer = gameObject.layer;
+        effectObject.SetActive(false);
 
-        ParticleSystemRenderer[] particleRenderers =
-            particleInstance.GetComponentsInChildren<ParticleSystemRenderer>(true);
-        for (int rendererIndex = 0; rendererIndex < particleRenderers.Length; rendererIndex++)
-            particleRenderers[rendererIndex].sortingOrder = sortingOrder;
+        effectRect = effectObject.GetComponent<RectTransform>();
+        effectRect.SetParent(hintButtonRect.parent, false);
+        effectRect.SetSiblingIndex(hintButtonRect.GetSiblingIndex());
+
+        guidanceGraphic = effectObject.AddComponent<HintButtonGuidanceGraphic>();
+        guidanceGraphic.Initialize(particleSprite, cycleDuration, baseRadius, riseDistance);
+        UpdateEffectRect();
     }
 
     private void ApplyPlaybackState()
     {
-        if (isPlaying && isActiveAndEnabled)
-        {
-            UpdateEffectPosition();
-            PlayParticles();
+        if (guidanceGraphic == null)
             return;
-        }
 
-        StopParticles();
+        bool shouldAnimate = isPlaying && isActiveAndEnabled;
+        if (shouldAnimate)
+            UpdateEffectRect();
+
+        guidanceGraphic.SetAnimating(shouldAnimate);
     }
 
-    private void PlayParticles()
+    private void UpdateEffectRect()
     {
-        if (particleSystems == null)
+        if (effectRect == null || hintButtonRect == null)
             return;
 
-        for (int particleIndex = 0; particleIndex < particleSystems.Length; particleIndex++)
-        {
-            ParticleSystem particleSystem = particleSystems[particleIndex];
-            if (particleSystem == null)
-                continue;
-
-            if (!particleSystem.isPlaying)
-                particleSystem.Play(true);
-        }
-    }
-
-    private void StopParticles()
-    {
-        if (particleSystems == null)
-            return;
-
-        for (int particleIndex = 0; particleIndex < particleSystems.Length; particleIndex++)
-        {
-            ParticleSystem particleSystem = particleSystems[particleIndex];
-            if (particleSystem == null)
-                continue;
-
-            particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-        }
-    }
-
-    private void UpdateEffectPosition()
-    {
-        if (particleInstance == null || hintButtonRect == null)
-            return;
-
-        if (effectWorldCamera == null)
-            effectWorldCamera = Camera.main;
-
-        if (effectWorldCamera == null)
-            return;
-
-        Camera canvasCamera = null;
-        if (parentCanvas != null && parentCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
-            canvasCamera = parentCanvas.worldCamera;
-
-        Vector2 buttonScreenPosition = GetButtonScreenCenter(canvasCamera);
-        Vector3 effectScreenPosition = new Vector3(
-            buttonScreenPosition.x + screenOffset.x,
-            buttonScreenPosition.y + screenOffset.y,
-            Mathf.Max(distanceFromCamera, effectWorldCamera.nearClipPlane + 0.01f));
-        particleInstance.transform.position = effectWorldCamera.ScreenToWorldPoint(effectScreenPosition);
-    }
-
-    private Vector2 GetButtonScreenCenter(Camera canvasCamera)
-    {
-        if (hintButtonRect == null)
-            hintButtonRect = transform as RectTransform;
-
-        if (hintButtonRect == null)
-            return Vector2.zero;
-
-        hintButtonRect.GetWorldCorners(hintButtonWorldCorners);
-        Vector3 buttonWorldCenter =
-            (hintButtonWorldCorners[0] + hintButtonWorldCorners[2]) * 0.5f;
-        return RectTransformUtility.WorldToScreenPoint(canvasCamera, buttonWorldCenter);
+        effectRect.anchorMin = hintButtonRect.anchorMin;
+        effectRect.anchorMax = hintButtonRect.anchorMax;
+        effectRect.pivot = new Vector2(0.5f, 0.5f);
+        effectRect.localRotation = hintButtonRect.localRotation;
+        effectRect.localScale = hintButtonRect.localScale;
+        effectRect.sizeDelta = new Vector2(
+            hintButtonRect.rect.width + effectPadding,
+            hintButtonRect.rect.height + effectPadding);
+        effectRect.position = hintButtonRect.TransformPoint(hintButtonRect.rect.center);
     }
 }

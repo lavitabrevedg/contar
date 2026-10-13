@@ -4,6 +4,7 @@ public class AudioService : MonoBehaviour
 {
     private const string MoveClipPath = "Sounds/SFX_Move";
     private const string PushClipPath = "Sounds/SFX_Push";
+    private const string ObstacleBreakClipPath = "Sounds/SFX_ObstacleBreak";
     private const string BlockedClipPath = "Sounds/SFX_Blocked";
     private const string ClearClipPath = "Sounds/SFX_Clear";
     private const string FailClipPath = "Sounds/SFX_Fail";
@@ -14,6 +15,7 @@ public class AudioService : MonoBehaviour
     [SerializeField] private SettingsService settingsService;
     [SerializeField] private AudioClip moveClip;
     [SerializeField] private AudioClip pushClip;
+    [SerializeField] private AudioClip obstacleBreakClip;
     [SerializeField] private AudioClip blockedClip;
     [SerializeField] private AudioClip clearClip;
     [SerializeField] private AudioClip failClip;
@@ -69,6 +71,11 @@ public class AudioService : MonoBehaviour
     public void PlayPush()
     {
         Play(pushClip);
+    }
+
+    public void PlayObstacleBreak()
+    {
+        Play(obstacleBreakClip);
     }
 
     public void PlayBlocked()
@@ -169,6 +176,7 @@ public class AudioService : MonoBehaviour
     {
         moveClip = LoadClipIfMissing(moveClip, MoveClipPath);
         pushClip = LoadClipIfMissing(pushClip, PushClipPath);
+        obstacleBreakClip = LoadClipIfMissing(obstacleBreakClip, ObstacleBreakClipPath);
         blockedClip = LoadClipIfMissing(blockedClip, BlockedClipPath);
         clearClip = LoadClipIfMissing(clearClip, ClearClipPath);
         failClip = LoadClipIfMissing(failClip, FailClipPath);

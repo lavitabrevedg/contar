@@ -121,9 +121,8 @@ public static class AssetCleanupCatalog
         "Assets/Art/Effects/Hint/Circle01.png",
         "Assets/Art/Effects/Hint/Circle02.png",
         "Assets/Art/Effects/Hint/Flare01.png",
-        "Assets/TextMesh Pro/Fonts/NotoSansKR-Bold.ttf",
-        "Assets/TextMesh Pro/Fonts/NotoSansKR-Bold Dynamic SDF.asset",
-        "Assets/TextMesh Pro/Fonts/Digitalt SDF.asset"
+        "Assets/TextMesh Pro/Fonts/Hakgyoansim Dunggeunmiso OTF R.otf",
+        "Assets/TextMesh Pro/Fonts/Hakgyoansim Dunggeunmiso OTF R SDF.asset"
     };
 
     public static readonly string[] AtlasPaths =

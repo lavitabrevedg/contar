@@ -275,7 +275,7 @@ public static class AssetCleanupTool
         platformSettings.overridden = true;
         platformSettings.maxTextureSize = androidMaxSize;
         platformSettings.format = AssetCleanupCatalog.GetUiFormat();
-        platformSettings.compressionQuality = 50;
+        platformSettings.compressionQuality = 100;
         platformSettings.crunchedCompression = false;
         importer.SetPlatformTextureSettings(platformSettings);
         importer.SaveAndReimport();
@@ -336,6 +336,7 @@ public static class AssetCleanupTool
 
     private static void CreateOrUpdateAtlas(string atlasPath, string[] spritePaths, TextureImporterFormat format)
     {
+        bool isUiAtlas = format == AssetCleanupCatalog.GetUiFormat();
         SpriteAtlas spriteAtlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(atlasPath);
         if (spriteAtlas == null)
         {
@@ -350,6 +351,9 @@ public static class AssetCleanupTool
         List<UnityEngine.Object> sprites = new List<UnityEngine.Object>();
         for (int spriteIndex = 0; spriteIndex < spritePaths.Length; spriteIndex++)
         {
+            if (isUiAtlas)
+                ConfigureUiAtlasSourceTexture(spritePaths[spriteIndex]);
+
             Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>(spritePaths[spriteIndex]);
             if (sprite == null)
                 throw new InvalidOperationException($"Missing atlas sprite: {spritePaths[spriteIndex]}");
@@ -363,7 +367,8 @@ public static class AssetCleanupTool
         SpriteAtlasPackingSettings packingSettings = spriteAtlas.GetPackingSettings();
         packingSettings.enableRotation = false;
         packingSettings.enableTightPacking = false;
-        packingSettings.padding = 4;
+        packingSettings.padding = isUiAtlas ? 8 : 4;
+        packingSettings.enableAlphaDilation = isUiAtlas;
         spriteAtlas.SetPackingSettings(packingSettings);
 
         SpriteAtlasTextureSettings textureSettings = spriteAtlas.GetTextureSettings();
@@ -373,12 +378,33 @@ public static class AssetCleanupTool
 
         TextureImporterPlatformSettings platformSettings = spriteAtlas.GetPlatformSettings("Android");
         platformSettings.overridden = true;
-        platformSettings.maxTextureSize = 1024;
+        platformSettings.maxTextureSize = isUiAtlas ? 2048 : 1024;
         platformSettings.format = format;
-        platformSettings.compressionQuality = 50;
+        platformSettings.compressionQuality = isUiAtlas ? 100 : 50;
         platformSettings.crunchedCompression = false;
         spriteAtlas.SetPlatformSettings(platformSettings);
         EditorUtility.SetDirty(spriteAtlas);
+    }
+
+    private static void ConfigureUiAtlasSourceTexture(string spritePath)
+    {
+        TextureImporter textureImporter = AssetImporter.GetAtPath(spritePath) as TextureImporter;
+        if (textureImporter == null)
+            throw new InvalidOperationException($"Missing UI texture importer: {spritePath}");
+
+        textureImporter.textureCompression = TextureImporterCompression.Uncompressed;
+        textureImporter.crunchedCompression = false;
+        textureImporter.mipmapEnabled = false;
+        TextureImporterPlatformSettings androidSettings =
+            textureImporter.GetPlatformTextureSettings("Android");
+        androidSettings.overridden = true;
+        androidSettings.maxTextureSize = 2048;
+        androidSettings.format = TextureImporterFormat.RGBA32;
+        androidSettings.textureCompression = TextureImporterCompression.Uncompressed;
+        androidSettings.crunchedCompression = false;
+        textureImporter.SetPlatformTextureSettings(androidSettings);
+        EditorUtility.SetDirty(textureImporter);
+        AssetDatabase.WriteImportSettingsIfDirty(spritePath);
     }
 
     private static void PackAtlasesForAndroid()
@@ -614,8 +640,8 @@ public static class AssetCleanupTool
     private static void ValidateAllStagesOrThrow()
     {
         string[] stageGuids = AssetDatabase.FindAssets("t:MapData", new[] { "Assets/Data/Stages" });
-        if (stageGuids.Length != 13)
-            throw new InvalidOperationException($"Expected 13 stages, found {stageGuids.Length}.");
+        if (stageGuids.Length != 25)
+            throw new InvalidOperationException($"Expected 25 stages, found {stageGuids.Length}.");
 
         for (int stageIndex = 0; stageIndex < stageGuids.Length; stageIndex++)
         {

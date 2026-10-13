@@ -11,9 +11,7 @@ public static class HintGuidanceEffectSetup
     private const string GlowTexturePath = EffectFolderPath + "/HintGlowMote.png";
     private const string PathTexturePath = EffectFolderPath + "/HintPathLight.png";
     private const string SourceMaterialPath = "Assets/Art/Effects/Hint/Circles_Additive.mat";
-    private const string GlowMaterialPath = EffectFolderPath + "/HintGlowMote_Additive.mat";
     private const string PathMaterialPath = EffectFolderPath + "/HintPathLight_Additive.mat";
-    private const string ButtonPrefabPath = EffectFolderPath + "/HintButtonGuidanceGlow.prefab";
     private const string RoutePrefabPath = EffectFolderPath + "/HintRouteGuidanceLight.prefab";
 
     [MenuItem("Tools/Contar/Apply Hint Guidance Effects")]
@@ -22,26 +20,20 @@ public static class HintGuidanceEffectSetup
         ConfigureTexture(GlowTexturePath);
         ConfigureTexture(PathTexturePath);
 
-        Texture2D glowTexture = LoadRequiredAsset<Texture2D>(GlowTexturePath);
+        Sprite glowSprite = LoadRequiredAsset<Sprite>(GlowTexturePath);
         Texture2D pathTexture = LoadRequiredAsset<Texture2D>(PathTexturePath);
         Material sourceMaterial = LoadRequiredAsset<Material>(SourceMaterialPath);
-        Material glowMaterial = CreateOrUpdateMaterial(
-            sourceMaterial,
-            glowTexture,
-            GlowMaterialPath,
-            "HintGlowMote_Additive");
         Material pathMaterial = CreateOrUpdateMaterial(
             sourceMaterial,
             pathTexture,
             PathMaterialPath,
             "HintPathLight_Additive");
 
-        GameObject buttonPrefab = CreateButtonEffectPrefab(glowMaterial);
         GameObject routePrefab = CreateRouteEffectPrefab(pathMaterial);
-        ConfigureScene(buttonPrefab, routePrefab);
+        ConfigureScene(glowSprite, routePrefab);
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("[HintGuidanceEffectSetup] Generated sprites and guidance particle prefabs are configured.");
+        Debug.Log("[HintGuidanceEffectSetup] UI guidance sprite and route particle prefab are configured.");
     }
 
     private static void ConfigureTexture(string texturePath)
@@ -88,21 +80,6 @@ public static class HintGuidanceEffectSetup
         return material;
     }
 
-    private static GameObject CreateButtonEffectPrefab(Material material)
-    {
-        GameObject effectObject = new GameObject("HintButtonGuidanceGlow");
-        try
-        {
-            ParticleSystem particleSystem = effectObject.AddComponent<ParticleSystem>();
-            ConfigureButtonParticleSystem(particleSystem, material);
-            return PrefabUtility.SaveAsPrefabAsset(effectObject, ButtonPrefabPath);
-        }
-        finally
-        {
-            UnityEngine.Object.DestroyImmediate(effectObject);
-        }
-    }
-
     private static GameObject CreateRouteEffectPrefab(Material material)
     {
         GameObject effectObject = new GameObject("HintRouteGuidanceLight");
@@ -116,68 +93,6 @@ public static class HintGuidanceEffectSetup
         {
             UnityEngine.Object.DestroyImmediate(effectObject);
         }
-    }
-
-    private static void ConfigureButtonParticleSystem(ParticleSystem particleSystem, Material material)
-    {
-        ParticleSystem.MainModule main = particleSystem.main;
-        main.duration = 0.9f;
-        main.loop = true;
-        main.prewarm = false;
-        main.playOnAwake = true;
-        main.useUnscaledTime = true;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 0.95f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(0.02f, 0.06f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.19f);
-        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
-        main.startColor = new ParticleSystem.MinMaxGradient(
-            new Color(1f, 0.88f, 0.42f, 0.72f),
-            new Color(1f, 0.98f, 0.78f, 0.9f));
-        main.simulationSpace = ParticleSystemSimulationSpace.Local;
-        main.scalingMode = ParticleSystemScalingMode.Hierarchy;
-        main.maxParticles = 6;
-
-        ParticleSystem.EmissionModule emission = particleSystem.emission;
-        emission.enabled = true;
-        emission.rateOverTime = 0f;
-        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 2) });
-
-        ParticleSystem.ShapeModule shape = particleSystem.shape;
-        shape.enabled = true;
-        shape.shapeType = ParticleSystemShapeType.Circle;
-        shape.radius = 0.48f;
-        shape.radiusThickness = 1f;
-
-        ParticleSystem.VelocityOverLifetimeModule velocity = particleSystem.velocityOverLifetime;
-        velocity.enabled = true;
-        velocity.space = ParticleSystemSimulationSpace.Local;
-        velocity.x = new ParticleSystem.MinMaxCurve(0f, 0f);
-        velocity.y = new ParticleSystem.MinMaxCurve(0.2f, 0.35f);
-        velocity.z = new ParticleSystem.MinMaxCurve(0f, 0f);
-        velocity.radial = new ParticleSystem.MinMaxCurve(0.04f, 0.09f);
-
-        ParticleSystem.ColorOverLifetimeModule colorOverLifetime = particleSystem.colorOverLifetime;
-        colorOverLifetime.enabled = true;
-        colorOverLifetime.color = CreateGuidanceGradient(0.78f);
-
-        ParticleSystem.SizeOverLifetimeModule sizeOverLifetime = particleSystem.sizeOverLifetime;
-        sizeOverLifetime.enabled = true;
-        sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(
-            1f,
-            new AnimationCurve(
-                new Keyframe(0f, 0.2f),
-                new Keyframe(0.22f, 1.15f),
-                new Keyframe(0.55f, 0.9f),
-                new Keyframe(1f, 0.35f)));
-
-        ParticleSystem.NoiseModule noise = particleSystem.noise;
-        noise.enabled = true;
-        noise.quality = ParticleSystemNoiseQuality.Medium;
-        noise.strength = 0.025f;
-        noise.frequency = 0.7f;
-        noise.scrollSpeed = 0.25f;
-
-        ConfigureRenderer(particleSystem, material, ParticleSystemRenderSpace.View);
     }
 
     private static void ConfigureRouteParticleSystem(ParticleSystem particleSystem, Material material)
@@ -262,7 +177,7 @@ public static class HintGuidanceEffectSetup
         particleRenderer.receiveShadows = false;
     }
 
-    private static void ConfigureScene(GameObject buttonPrefab, GameObject routePrefab)
+    private static void ConfigureScene(Sprite glowSprite, GameObject routePrefab)
     {
         Scene inGameScene = EditorSceneManager.OpenScene(InGameScenePath, OpenSceneMode.Single);
         if (!inGameScene.IsValid())
@@ -278,9 +193,11 @@ public static class HintGuidanceEffectSetup
             serializedView,
             "hintButtonParticleEffect");
         SerializedObject serializedButtonEffect = new SerializedObject(buttonEffect);
-        serializedButtonEffect.FindProperty("particlePrefab").objectReferenceValue = buttonPrefab;
-        serializedButtonEffect.FindProperty("particleScale").floatValue = 1f;
-        serializedButtonEffect.FindProperty("screenOffset").vector2Value = Vector2.zero;
+        serializedButtonEffect.FindProperty("particleSprite").objectReferenceValue = glowSprite;
+        serializedButtonEffect.FindProperty("effectPadding").floatValue = 180f;
+        serializedButtonEffect.FindProperty("cycleDuration").floatValue = 1.35f;
+        serializedButtonEffect.FindProperty("baseRadius").floatValue = 62f;
+        serializedButtonEffect.FindProperty("riseDistance").floatValue = 42f;
         serializedButtonEffect.ApplyModifiedPropertiesWithoutUndo();
 
         SerializedObject serializedMapGenerator = new SerializedObject(mapGenerator);

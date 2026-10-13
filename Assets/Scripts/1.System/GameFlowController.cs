@@ -14,6 +14,7 @@ public class GameFlowController : MonoBehaviour
     private const string ExitConditionTutorialCompletedKey = "Tutorial.ExitCondition.Completed";
     private const string NumberObstacleTutorialCompletedKey = "Tutorial.NumberObstacle.Completed";
     private const string SwipeTutorialCompletedKey = "Tutorial.Swipe.Completed";
+    private static readonly HashSet<int> shownExitConditionIntroStages = new HashSet<int>();
 
     public static void ResetTutorialProgress()
     {
@@ -188,11 +189,17 @@ public class GameFlowController : MonoBehaviour
 
     private void OnRestartRequested()
     {
+        if (isMapRevealPlaying)
+            return;
+
         if (gameManager == null)
             ResolveReferences();
 
         if (gameManager == null)
             return;
+
+        if (uiPresenter != null)
+            uiPresenter.SetRestartButtonsInteractable(false);
 
         EndSwipeTutorial(false, false);
         ResetHintAttempt();
@@ -431,9 +438,26 @@ public class GameFlowController : MonoBehaviour
             return;
         }
 
+        RevealExitConditionVisualForPreviouslyShownStage(mapGenerator);
         isMapRevealPlaying = true;
+        if (uiPresenter != null)
+            uiPresenter.SetRestartButtonsInteractable(false);
+
         gameManager.SetInputBlocked(true);
         mapGenerator.PlayInitialReveal(CompleteMapReveal);
+    }
+
+    private void RevealExitConditionVisualForPreviouslyShownStage(MapGenerator mapGenerator)
+    {
+        if (progressService == null || mapGenerator == null)
+            return;
+
+        if (!shownExitConditionIntroStages.Contains(progressService.CurrentStageIndex))
+            return;
+
+        ExitTile exitTile;
+        if (mapGenerator.TryGetExitTile(out exitTile) && exitTile.condition != ExitCondition.Free)
+            exitTile.RevealConditionVisual();
     }
 
     private void CompleteMapReveal()
@@ -446,11 +470,43 @@ public class GameFlowController : MonoBehaviour
         if (audioService != null)
             audioService.PlayBackgroundMusic();
 
+        if (TryPlayExitConditionIntro())
+            return;
+
+        CompleteStageStart();
+    }
+
+    private bool TryPlayExitConditionIntro()
+    {
+        if (progressService == null || gameManager == null || uiPresenter == null)
+            return false;
+
+        int stageIndex = progressService.CurrentStageIndex;
+        if (shownExitConditionIntroStages.Contains(stageIndex))
+            return false;
+
+        MapGenerator mapGenerator = gameManager.MapGenerator;
+        ExitTile exitTile;
+        if (mapGenerator == null || !mapGenerator.TryGetExitTile(out exitTile) || exitTile.condition == ExitCondition.Free)
+            return false;
+
+        bool started = uiPresenter.PlayExitConditionIntro(exitTile.condition, exitTile, CompleteStageStart);
+        if (started)
+            shownExitConditionIntroStages.Add(stageIndex);
+
+        return started;
+    }
+
+    private void CompleteStageStart()
+    {
         if (TryStartStageTutorial())
             return;
 
         if (gameManager != null)
             gameManager.SetInputBlocked(false);
+
+        if (uiPresenter != null)
+            uiPresenter.SetRestartButtonsInteractable(true);
 
         RefreshHintAvailability();
     }
@@ -541,7 +597,12 @@ public class GameFlowController : MonoBehaviour
             gameManager.SetInputBlocked(false);
 
         if (refreshHintAvailability)
+        {
+            if (uiPresenter != null)
+                uiPresenter.SetRestartButtonsInteractable(true);
+
             RefreshHintAvailability();
+        }
     }
 
     private List<TutorialStep> BuildTutorialSteps(int stageIndex)
@@ -621,11 +682,8 @@ public class GameFlowController : MonoBehaviour
             return;
         }
 
-        TutorialMessage tutorialMessage = exitTileData.exitCondition == ExitCondition.EvenOnly
-            ? TutorialMessage.ExitConditionEven
-            : TutorialMessage.ExitConditionOdd;
         tutorialSteps.Add(new TutorialStep(
-            tutorialMessage,
+            TutorialMessage.ExitCondition,
             exitPosition,
             ExitConditionTutorialCompletedKey));
     }
@@ -703,7 +761,12 @@ public class GameFlowController : MonoBehaviour
             gameManager.SetInputBlocked(false);
 
         if (refreshHintAvailability)
+        {
+            if (uiPresenter != null)
+                uiPresenter.SetRestartButtonsInteractable(true);
+
             RefreshHintAvailability();
+        }
     }
 
     private static bool TryFindClosestPositiveMoveTile(
@@ -822,6 +885,9 @@ public class GameFlowController : MonoBehaviour
         if (stageIndex >= 0)
         {
             gameManager.SetStage(mapData, stageIndex);
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+            OptimizationRuntimeProbe.BeginScenario($"Stage-{stageIndex + 1}");
+#endif
             Debug.Log($"[GameFlowController] Loaded inspector stage. stageIndex={stageIndex}, stageName={mapData.name}");
             return;
         }
@@ -856,6 +922,9 @@ public class GameFlowController : MonoBehaviour
             return false;
 
         gameManager.SetStage(mapData, stageIndex);
+#if DEVELOPMENT_BUILD && !UNITY_EDITOR
+        OptimizationRuntimeProbe.BeginScenario($"Stage-{stageIndex + 1}");
+#endif
         Debug.Log($"[GameFlowController] Loaded stage. stageIndex={stageIndex}, stageName={mapData.name}");
         return true;
     }

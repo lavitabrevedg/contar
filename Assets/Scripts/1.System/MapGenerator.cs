@@ -236,6 +236,28 @@ public class MapGenerator : MonoBehaviour
         return grid[x, y];
     }
 
+    public bool TryGetExitTile(out ExitTile exitTile)
+    {
+        exitTile = null;
+        if (grid == null)
+            return false;
+
+        for (int y = 0; y < grid.GetLength(1); y++)
+        {
+            for (int x = 0; x < grid.GetLength(0); x++)
+            {
+                ExitTile candidateExitTile = grid[x, y] as ExitTile;
+                if (candidateExitTile == null)
+                    continue;
+
+                exitTile = candidateExitTile;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public void SwapTiles(Vector2Int a, Vector2Int b)
     {
         if (grid == null) return;
@@ -248,6 +270,50 @@ public class MapGenerator : MonoBehaviour
 
         MoveTileTransform(tileA, GridToWorld(b.x, b.y));
         MoveTileTransform(tileB, GridToWorld(a.x, a.y));
+    }
+
+    public bool ApplyObstaclePush(MoveResult result, Action obstacleBreakImpact, Action completed)
+    {
+        if (grid == null || result.pushedObstacle == null)
+            return false;
+
+        Vector2Int obstacleFrom = result.obstacleFrom;
+        Vector2Int obstacleTarget = result.obstacleTarget;
+        if (!IsInsideGrid(obstacleFrom) || !IsInsideGrid(obstacleTarget))
+            return false;
+
+        NumberObstacle obstacle = grid[obstacleFrom.x, obstacleFrom.y] as NumberObstacle;
+        if (obstacle == null || obstacle != result.pushedObstacle)
+            return false;
+
+        Vector2Int pushDirection = obstacleTarget - obstacleFrom;
+        Vector3 targetWorldPosition = GridToWorld(obstacleTarget.x, obstacleTarget.y);
+        if (result.destroysPushedObstacle)
+        {
+            ReplaceGridPositionWithEmpty(obstacleFrom);
+            obstacle.PlayPushFeedback(
+                targetWorldPosition,
+                pushDirection,
+                true,
+                obstacleBreakImpact,
+                () => PlayObstacleBreakEffect(obstacle, completed));
+            return true;
+        }
+
+        BaseTile targetTile = grid[obstacleTarget.x, obstacleTarget.y];
+        if (!(targetTile is EmptyTile))
+            return false;
+
+        grid[obstacleFrom.x, obstacleFrom.y] = targetTile;
+        grid[obstacleTarget.x, obstacleTarget.y] = obstacle;
+        MoveTileTransform(targetTile, GridToWorld(obstacleFrom.x, obstacleFrom.y));
+        obstacle.PlayPushFeedback(
+            targetWorldPosition,
+            pushDirection,
+            false,
+            null,
+            completed);
+        return true;
     }
 
     public void ReplaceTileWithEmpty(Vector2Int position)
@@ -268,11 +334,7 @@ public class MapGenerator : MonoBehaviour
                 DestroyTileObject(previousTile.gameObject);
         }
 
-        grid[position.x, position.y] = null;
-
-        SerializedTile emptyTile = default;
-        emptyTile.type = TileType.Empty;
-        CreateTile(position.x, position.y, emptyTile);
+        ReplaceGridPositionWithEmpty(position);
     }
 
     public bool TryCreatePuzzleSnapshot(
@@ -399,7 +461,7 @@ public class MapGenerator : MonoBehaviour
         activeHintEffects.Add(hintEffect);
     }
 
-    private void PlayObstacleBreakEffect(BaseTile obstacleTile)
+    private void PlayObstacleBreakEffect(BaseTile obstacleTile, Action completed = null)
     {
         if (obstacleTile == null)
             return;
@@ -426,7 +488,29 @@ public class MapGenerator : MonoBehaviour
         for (int labelIndex = 0; labelIndex < labelTexts.Length; labelIndex++)
             sequence.Insert(obstacleBreakFadeDelay, labelTexts[labelIndex].DOFade(0f, fadeDuration));
 
-        sequence.OnComplete(() => DestroyTileObject(obstacleTile.gameObject));
+        sequence.OnComplete(() =>
+        {
+            DestroyTileObject(obstacleTile.gameObject);
+            completed?.Invoke();
+        });
+    }
+
+    private void ReplaceGridPositionWithEmpty(Vector2Int position)
+    {
+        grid[position.x, position.y] = null;
+
+        SerializedTile emptyTile = default;
+        emptyTile.type = TileType.Empty;
+        CreateTile(position.x, position.y, emptyTile);
+    }
+
+    private bool IsInsideGrid(Vector2Int position)
+    {
+        return grid != null
+            && position.x >= 0
+            && position.y >= 0
+            && position.x < grid.GetLength(0)
+            && position.y < grid.GetLength(1);
     }
 
     private void DestroyTileObject(GameObject tileObject)
@@ -468,6 +552,10 @@ public class MapGenerator : MonoBehaviour
         BaseTile tile = go.GetComponent<BaseTile>();
         tile.Init(tileData);
         grid[x, y] = tile;
+
+        MoveTile moveTile = tile as MoveTile;
+        if (moveTile != null)
+            moveTile.SetAudioService(ResolveAudioService());
 
         if (tileData.type == TileType.Start)
         {
@@ -535,10 +623,16 @@ public class MapGenerator : MonoBehaviour
 
     private void PlayMapRevealSound()
     {
+        AudioService resolvedAudioService = ResolveAudioService();
+        if (resolvedAudioService != null)
+            resolvedAudioService.PlayMapReveal();
+    }
+
+    private AudioService ResolveAudioService()
+    {
         if (audioService == null)
             audioService = FindFirstObjectByType<AudioService>();
 
-        if (audioService != null)
-            audioService.PlayMapReveal();
+        return audioService;
     }
 }

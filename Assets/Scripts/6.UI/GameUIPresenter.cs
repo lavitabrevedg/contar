@@ -142,6 +142,12 @@ public class GameUIPresenter : MonoBehaviour
             view.SetHintButtonState(isVisible, isInteractable);
     }
 
+    public void SetRestartButtonsInteractable(bool isInteractable)
+    {
+        if (view != null)
+            view.SetRestartButtonsInteractable(isInteractable);
+    }
+
     public void ShowHintConfirmation()
     {
         if (view != null)
@@ -182,6 +188,11 @@ public class GameUIPresenter : MonoBehaviour
             view.HideSwipeTutorial();
     }
 
+    public bool PlayExitConditionIntro(ExitCondition exitCondition, ExitTile exitTile, Action completed)
+    {
+        return view != null && view.PlayExitConditionIntro(exitCondition, exitTile, completed);
+    }
+
     private ExitCondition GetCurrentExitCondition()
     {
         GameManager gameManager = GameManager.Instance;
@@ -219,6 +230,7 @@ public class GameUIPresenter : MonoBehaviour
         if (state == GameState.Playing)
         {
             RefreshProgressView();
+            view.SetGameplayRetryVisible(true);
             view.HideResultPanels();
             return;
         }
@@ -226,6 +238,7 @@ public class GameUIPresenter : MonoBehaviour
         if (state == GameState.Cleared)
         {
             RefreshProgressView();
+            view.SetGameplayRetryVisible(false);
             SetClearResultView();
             view.ShowClear();
             return;
@@ -234,6 +247,7 @@ public class GameUIPresenter : MonoBehaviour
         if (state == GameState.Failed)
         {
             RefreshProgressView();
+            view.SetGameplayRetryVisible(false);
             view.ShowFail();
         }
     }

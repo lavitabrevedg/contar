@@ -8,8 +8,8 @@ using UnityEngine.UI;
 public static class InGameUIUpgradeSetup
 {
     private const string InGameScenePath = "Assets/Scenes/InGameScene.unity";
-    private const string HintParticlePrefabPath =
-        "Assets/Art/Effects/Hint/Generated/HintButtonGuidanceGlow.prefab";
+    private const string HintParticleSpritePath =
+        "Assets/Art/Effects/Hint/Generated/HintGlowMote.png";
 
     [MenuItem("Tools/Contar/Apply In-Game UI Upgrade")]
     public static void ApplyAll()
@@ -45,12 +45,12 @@ public static class InGameUIUpgradeSetup
             particleEffect = hintButton.gameObject.AddComponent<HintButtonParticleEffect>();
 
         SerializedObject serializedEffect = new SerializedObject(particleEffect);
-        serializedEffect.FindProperty("particlePrefab").objectReferenceValue =
-            LoadRequiredAsset<GameObject>(HintParticlePrefabPath);
-        serializedEffect.FindProperty("particleScale").floatValue = 1f;
-        serializedEffect.FindProperty("screenOffset").vector2Value = Vector2.zero;
-        serializedEffect.FindProperty("distanceFromCamera").floatValue = 2f;
-        serializedEffect.FindProperty("sortingOrder").intValue = 1000;
+        serializedEffect.FindProperty("particleSprite").objectReferenceValue =
+            LoadRequiredAsset<Sprite>(HintParticleSpritePath);
+        serializedEffect.FindProperty("effectPadding").floatValue = 180f;
+        serializedEffect.FindProperty("cycleDuration").floatValue = 1.35f;
+        serializedEffect.FindProperty("baseRadius").floatValue = 62f;
+        serializedEffect.FindProperty("riseDistance").floatValue = 42f;
         serializedEffect.ApplyModifiedPropertiesWithoutUndo();
         serializedView.FindProperty("hintButtonParticleEffect").objectReferenceValue = particleEffect;
         EditorUtility.SetDirty(particleEffect);

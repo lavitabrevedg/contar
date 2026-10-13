@@ -28,6 +28,7 @@ public class SettingsView : MonoBehaviour
     [SerializeField] private Button vibrationButton;
     [SerializeField] private Image vibrationButtonImage;
     [SerializeField] private TMP_Text vibrationButtonText;
+    [SerializeField] private Button privacyPolicyButton;
     [SerializeField] private bool hidePanelOnAwake = true;
     [SerializeField] private float panelTweenDuration = 0.18f;
     [FormerlySerializedAs("soundItemTweenDuration")]
@@ -43,6 +44,7 @@ public class SettingsView : MonoBehaviour
     public event Action SoundEffectClicked;
     public event Action MusicClicked;
     public event Action VibrationClicked;
+    public event Action PrivacyPolicyClicked;
 
     private Image[] settingButtonImages;
     private TMP_Text[] settingButtonTexts;
@@ -54,6 +56,7 @@ public class SettingsView : MonoBehaviour
 
     private void Awake()
     {
+        ResolveSettingControls();
         ResolveSoundEffectButtonImage();
         ResolveMusicButtonImage();
         ResolveVibrationButtonImage();
@@ -61,6 +64,61 @@ public class SettingsView : MonoBehaviour
 
         if (hidePanelOnAwake)
             SetPanelVisible(false);
+    }
+
+    private void ResolveSettingControls()
+    {
+        if (panel == null)
+            return;
+
+        if (closeButton == null)
+            closeButton = FindPanelButton("CloseButton");
+
+        if (soundEffectButton == null)
+            soundEffectButton = FindPanelButton("SoundButton");
+
+        if (musicButton == null)
+            musicButton = FindPanelButton("MusicButton");
+
+        if (vibrationButton == null)
+            vibrationButton = FindPanelButton("VibrationButton");
+
+        if (privacyPolicyButton == null)
+            privacyPolicyButton = FindPanelButton("PrivacyPolicyButton");
+
+        if (soundEffectButtonText == null)
+            soundEffectButtonText = FindButtonRowText(soundEffectButton);
+
+        if (musicButtonText == null)
+            musicButtonText = FindButtonRowText(musicButton);
+
+        if (vibrationButtonText == null)
+            vibrationButtonText = FindButtonRowText(vibrationButton);
+    }
+
+    private Button FindPanelButton(string buttonName)
+    {
+        Button[] panelButtons = panel.GetComponentsInChildren<Button>(true);
+        for (int index = 0; index < panelButtons.Length; index++)
+        {
+            Button panelButton = panelButtons[index];
+            if (panelButton != null && panelButton.name == buttonName)
+                return panelButton;
+        }
+
+        return null;
+    }
+
+    private TMP_Text FindButtonRowText(Button button)
+    {
+        if (button == null)
+            return null;
+
+        Transform rowTransform = button.transform.parent;
+        if (rowTransform == null)
+            return button.GetComponentInChildren<TMP_Text>(true);
+
+        return rowTransform.GetComponentInChildren<TMP_Text>(true);
     }
 
     private void OnEnable()
@@ -79,6 +137,9 @@ public class SettingsView : MonoBehaviour
 
         if (vibrationButton != null)
             vibrationButton.onClick.AddListener(NotifyVibrationClicked);
+
+        if (privacyPolicyButton != null)
+            privacyPolicyButton.onClick.AddListener(NotifyPrivacyPolicyClicked);
     }
 
     private void OnDisable()
@@ -97,6 +158,9 @@ public class SettingsView : MonoBehaviour
 
         if (vibrationButton != null)
             vibrationButton.onClick.RemoveListener(NotifyVibrationClicked);
+
+        if (privacyPolicyButton != null)
+            privacyPolicyButton.onClick.RemoveListener(NotifyPrivacyPolicyClicked);
 
         KillPanelTweens();
     }
@@ -393,5 +457,10 @@ public class SettingsView : MonoBehaviour
     private void NotifyVibrationClicked()
     {
         VibrationClicked?.Invoke();
+    }
+
+    private void NotifyPrivacyPolicyClicked()
+    {
+        PrivacyPolicyClicked?.Invoke();
     }
 }

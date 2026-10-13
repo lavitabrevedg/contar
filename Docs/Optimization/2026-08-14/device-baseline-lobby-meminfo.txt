@@ -1,0 +1,68 @@
+﻿Applications Memory Usage (in Kilobytes):
+Uptime: 1244774354 Realtime: 2078029513
+
+** MEMINFO in pid 10937 [com.peachtreestudio.contar] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    35004    34996        0        9    37400    47220    39395     3868
+  Dalvik Heap    10317    10272        0      533    13512    29073     4497    24576
+ Dalvik Other    10774     4104        4        0    17988                           
+        Stack     2840     2840        0        0     2848                           
+       Ashmem       41        0        0        0      772                           
+    Other dev       77        0       24        0     1140                           
+     .so mmap    61169     7576    49664        1    93460                           
+    .jar mmap     4706        0     2276        0    48336                           
+    .apk mmap     1324        0      564        0     6492                           
+    .ttf mmap      266        0      228        0      340                           
+    .dex mmap    14314       76    14236        0    15060                           
+    .oat mmap       61        0       20        0     1464                           
+    .art mmap     8652     8288       52       10    22880                           
+   Other mmap    33634    19076    11000        0    38176                           
+   EGL mtrack    72160    72160        0        0    72160                           
+    GL mtrack   136988   136988        0        0   136988                           
+      Unknown   231635   231500      124        2   232628                           
+        TOTAL   624517   527876    78192      555   741644    76293    43892    28444
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:    18612                          36392
+         Native Heap:    34996                          37400
+                Code:    74804                         178648
+               Stack:     2840                           2848
+            Graphics:   209148                         209148
+       Private Other:   265668
+              System:    18449
+             Unknown:                                  277208
+ 
+           TOTAL PSS:   624517            TOTAL RSS:   741644       TOTAL SWAP PSS:      555
+ 
+ Objects
+               Views:        9         ViewRootImpl:        1
+         AppContexts:       14           Activities:        1
+              Assets:       42        AssetManagers:        0
+       Local Binders:       34        Proxy Binders:       90
+       Parcel memory:       20         Parcel count:       68
+    Death Recipients:        1             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):      356                             32
+ Other (nonmalloced):      137                             94
+ 
+ SQL
+         MEMORY_USED:      253
+  PAGECACHE_OVERFLOW:       66          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4       96            123     7    45     9  /data/user/0/com.peachtreestudio.contar/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4       96             25     2    14     2  /data/user/0/com.peachtreestudio.contar/no_backup/androidx.work.workdb (2)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+              9            63            11  /data/user/0/com.peachtreestudio.contar/no_backup/androidx.work.workdb
+ 

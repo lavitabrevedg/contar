@@ -20,8 +20,7 @@ public class GameUIView : MonoBehaviour
     private const string KoreanLocaleCode = "ko";
     private const string TutorialPositiveMoveKey = "Tutorial.PositiveMoveTile";
     private const string TutorialNegativeMoveKey = "Tutorial.NegativeMoveTile";
-    private const string TutorialExitOddKey = "Tutorial.ExitConditionOdd";
-    private const string TutorialExitEvenKey = "Tutorial.ExitConditionEven";
+    private const string TutorialExitConditionKey = "Tutorial.ExitCondition";
     private const string TutorialNumberObstacleKey = "Tutorial.NumberObstacle";
     private const string TutorialSwipeKey = "Tutorial.Swipe";
     private const float TutorialSafeMargin = 24f;
@@ -35,9 +34,11 @@ public class GameUIView : MonoBehaviour
     [SerializeField] private TMP_Text moveCountText;
     [SerializeField] private TMP_Text stageText;
     [SerializeField] private TMP_Text exitConditionText;
+    [SerializeField] private ExitConditionIntroController exitConditionIntroController;
     [SerializeField] private CanvasGroup clearPanel;
     [SerializeField] private Button primaryActionButton;
     [SerializeField] private TMP_Text primaryActionButtonText;
+    [SerializeField] private Button gameplayRetryButton;
     [SerializeField] private TMP_Text clearStageText;
     [SerializeField] private TMP_Text clearMoveText;
     [SerializeField] private Button lobbyButton;
@@ -67,6 +68,9 @@ public class GameUIView : MonoBehaviour
     private TMP_Text lobbyButtonText;
     private LocalizeStringEvent hintDialogTitleLocalizer;
     private LocalizeStringEvent hintCancelButtonTextLocalizer;
+    private RectTransform tutorialDialogRect;
+    private Canvas tutorialCanvas;
+    private Camera tutorialWorldCamera;
     private Vector2 hintCancelButtonDefaultAnchoredPosition;
     private float clearStageDefaultFontSize;
     private TMP_FontAsset clearStageDefaultFont;
@@ -76,6 +80,8 @@ public class GameUIView : MonoBehaviour
     private bool isDismissingResult;
     private Transform tutorialTargetTransform;
     private Sequence swipeTutorialSequence;
+    private readonly object[] clearStageArguments = new object[1];
+    private readonly object[] movesLeftArguments = new object[1];
     private readonly LocalizedString exitConditionLocalizedString = new LocalizedString(UiStringTableName, ExitConditionOddKey);
     private readonly LocalizedString clearStageLocalizedString = new LocalizedString(UiStringTableName, ClearStageKey);
     private readonly LocalizedString failureStageLocalizedString = new LocalizedString(UiStringTableName, FailureStageKey);
@@ -100,6 +106,7 @@ public class GameUIView : MonoBehaviour
         DisablePrimaryActionLocalizer();
         CacheHintDialogLocalizers();
         CacheHintCancelButtonPosition();
+        CacheTutorialLayoutReferences();
         CacheButtonLabels();
         CacheClearStageDefaults();
         exitConditionLocalizedString.StringChanged += UpdateExitConditionText;
@@ -134,6 +141,9 @@ public class GameUIView : MonoBehaviour
         if (primaryActionButton != null)
             primaryActionButton.onClick.AddListener(NotifyPrimaryActionClicked);
 
+        if (gameplayRetryButton != null)
+            gameplayRetryButton.onClick.AddListener(NotifyRestartClicked);
+
         if (lobbyButton != null)
             lobbyButton.onClick.AddListener(NotifyLobbyClicked);
 
@@ -154,6 +164,9 @@ public class GameUIView : MonoBehaviour
     {
         if (primaryActionButton != null)
             primaryActionButton.onClick.RemoveListener(NotifyPrimaryActionClicked);
+
+        if (gameplayRetryButton != null)
+            gameplayRetryButton.onClick.RemoveListener(NotifyRestartClicked);
 
         if (lobbyButton != null)
             lobbyButton.onClick.RemoveListener(NotifyLobbyClicked);
@@ -206,6 +219,17 @@ public class GameUIView : MonoBehaviour
         exitConditionLocalizedString.RefreshString();
     }
 
+    public bool PlayExitConditionIntro(ExitCondition exitCondition, ExitTile exitTile, Action completed)
+    {
+        if (exitConditionIntroController == null)
+            exitConditionIntroController = GetComponent<ExitConditionIntroController>();
+
+        if (exitConditionIntroController == null)
+            return false;
+
+        return exitConditionIntroController.Play(exitCondition, exitConditionText, exitTile, completed);
+    }
+
     public void SetNextStageAvailable(bool isAvailable)
     {
         isNextStageAvailable = isAvailable;
@@ -216,10 +240,12 @@ public class GameUIView : MonoBehaviour
 
     public void SetClearResult(int stageNumber, int remainingMoveCount)
     {
-        clearStageLocalizedString.Arguments = new object[] { stageNumber };
+        clearStageArguments[0] = stageNumber;
+        clearStageLocalizedString.Arguments = clearStageArguments;
         clearStageLocalizedString.RefreshString();
 
-        movesLeftLocalizedString.Arguments = new object[] { Mathf.Max(0, remainingMoveCount) };
+        movesLeftArguments[0] = Mathf.Max(0, remainingMoveCount);
+        movesLeftLocalizedString.Arguments = movesLeftArguments;
         movesLeftLocalizedString.RefreshString();
     }
 
@@ -449,10 +475,8 @@ public class GameUIView : MonoBehaviour
                 return TutorialPositiveMoveKey;
             case TutorialMessage.NegativeMoveTile:
                 return TutorialNegativeMoveKey;
-            case TutorialMessage.ExitConditionOdd:
-                return TutorialExitOddKey;
-            case TutorialMessage.ExitConditionEven:
-                return TutorialExitEvenKey;
+            case TutorialMessage.ExitCondition:
+                return TutorialExitConditionKey;
             case TutorialMessage.NumberObstacle:
                 return TutorialNumberObstacleKey;
             default:
@@ -462,18 +486,19 @@ public class GameUIView : MonoBehaviour
 
     private bool UpdateTutorialLayout()
     {
-        RectTransform tutorialDialogRect = tutorialDialog == null
-            ? null
-            : tutorialDialog.transform as RectTransform;
-        Camera worldCamera = Camera.main;
-        if (tutorialDialogRect == null || tutorialTargetTransform == null || worldCamera == null)
+        if (tutorialDialogRect == null || tutorialCanvas == null)
+            CacheTutorialLayoutReferences();
+
+        if (tutorialWorldCamera == null)
+            tutorialWorldCamera = Camera.main;
+
+        if (tutorialDialogRect == null || tutorialTargetTransform == null || tutorialWorldCamera == null)
             return false;
 
-        Canvas tutorialCanvas = tutorialDialog.GetComponentInParent<Canvas>();
         Camera canvasCamera = tutorialCanvas != null && tutorialCanvas.renderMode != RenderMode.ScreenSpaceOverlay
             ? tutorialCanvas.worldCamera
             : null;
-        Vector3 targetScreenPosition = worldCamera.WorldToScreenPoint(tutorialTargetTransform.position);
+        Vector3 targetScreenPosition = tutorialWorldCamera.WorldToScreenPoint(tutorialTargetTransform.position);
         if (targetScreenPosition.z < 0f)
             return false;
 
@@ -499,6 +524,17 @@ public class GameUIView : MonoBehaviour
             : new Vector3(1f, -1f, 1f);
         UpdateTutorialSpotlight(targetLocalPosition);
         return true;
+    }
+
+    private void CacheTutorialLayoutReferences()
+    {
+        tutorialDialogRect = tutorialDialog == null
+            ? null
+            : tutorialDialog.transform as RectTransform;
+        tutorialCanvas = tutorialDialog == null
+            ? null
+            : tutorialDialog.GetComponentInParent<Canvas>();
+        tutorialWorldCamera = Camera.main;
     }
 
     private void UpdateTutorialSpotlight(Vector2 targetPosition)
@@ -555,6 +591,21 @@ public class GameUIView : MonoBehaviour
         isDismissingResult = false;
         HidePanel(clearPanel);
         SetResultInputBlockerVisible(false);
+    }
+
+    public void SetGameplayRetryVisible(bool isVisible)
+    {
+        if (gameplayRetryButton != null)
+            gameplayRetryButton.gameObject.SetActive(isVisible);
+    }
+
+    public void SetRestartButtonsInteractable(bool isInteractable)
+    {
+        if (gameplayRetryButton != null)
+            gameplayRetryButton.interactable = isInteractable;
+
+        if (primaryActionButton != null && !isShowingClearResult)
+            primaryActionButton.interactable = isInteractable;
     }
 
     private void SetClearModeObjects()
@@ -704,6 +755,7 @@ public class GameUIView : MonoBehaviour
         if (useKoreanFont && koreanClearStageFont != null)
         {
             clearStageText.font = koreanClearStageFont;
+            clearStageText.fontSharedMaterial = koreanClearStageFont.material;
             return;
         }
 
@@ -713,7 +765,10 @@ public class GameUIView : MonoBehaviour
     private void RestoreClearStageDefaultFont()
     {
         if (clearStageText != null && clearStageDefaultFont != null)
+        {
             clearStageText.font = clearStageDefaultFont;
+            clearStageText.fontSharedMaterial = clearStageDefaultFont.material;
+        }
     }
 
     private static bool IsKoreanLocaleSelected()
@@ -754,6 +809,11 @@ public class GameUIView : MonoBehaviour
             return;
         }
 
+        RestartClicked?.Invoke();
+    }
+
+    private void NotifyRestartClicked()
+    {
         RestartClicked?.Invoke();
     }
 
@@ -864,7 +924,6 @@ public enum TutorialMessage
 {
     PositiveMoveTile,
     NegativeMoveTile,
-    ExitConditionOdd,
-    ExitConditionEven,
+    ExitCondition,
     NumberObstacle
 }

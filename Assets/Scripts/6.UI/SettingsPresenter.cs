@@ -45,12 +45,14 @@ public class SettingsPresenter : MonoBehaviour
         view.SoundEffectClicked -= OnSoundEffectClicked;
         view.MusicClicked -= OnMusicClicked;
         view.VibrationClicked -= OnVibrationClicked;
+        view.PrivacyPolicyClicked -= OnPrivacyPolicyClicked;
 
         view.OpenClicked += OnOpenClicked;
         view.CloseClicked += OnCloseClicked;
         view.SoundEffectClicked += OnSoundEffectClicked;
         view.MusicClicked += OnMusicClicked;
         view.VibrationClicked += OnVibrationClicked;
+        view.PrivacyPolicyClicked += OnPrivacyPolicyClicked;
 
         if (settingsService != null)
         {
@@ -74,6 +76,7 @@ public class SettingsPresenter : MonoBehaviour
         view.SoundEffectClicked -= OnSoundEffectClicked;
         view.MusicClicked -= OnMusicClicked;
         view.VibrationClicked -= OnVibrationClicked;
+        view.PrivacyPolicyClicked -= OnPrivacyPolicyClicked;
 
         if (settingsService != null)
             settingsService.SettingsChanged -= Refresh;
@@ -136,6 +139,14 @@ public class SettingsPresenter : MonoBehaviour
             audioService.PlayUi();
 
         Refresh();
+    }
+
+    private void OnPrivacyPolicyClicked()
+    {
+        if (audioService != null)
+            audioService.PlayUi();
+
+        PrivacyPolicyLink.OpenDefaultPrivacyPolicy();
     }
 
     private void Refresh()

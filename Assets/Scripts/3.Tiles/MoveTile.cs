@@ -7,14 +7,16 @@ public class MoveTile : BaseTile
 
     public int value;
 
+    private AudioService audioService;
+
     public bool IsConsumed { get; private set; }
 
     public override void Init(SerializedTile data)
     {
         value = data.value;
         IsConsumed = false;
-        SetTileLabel(FormatValue(value));
-        ConfigureMoveLabel();
+        SetTileLabel(FormatValue(value), false);
+        SetTileLabelColor(value >= 0 ? PositiveLabelColor : NegativeLabelColor);
     }
 
     public override void OnPlayerEnter()
@@ -27,11 +29,15 @@ public class MoveTile : BaseTile
         IsConsumed = true;
         GameManager.Instance.AddMoveCount(value);
 
-        AudioService audioService = FindFirstObjectByType<AudioService>();
         if (audioService != null)
             audioService.PlayMoveTile(value);
 
         ClearTileLabelAnimated();
+    }
+
+    public void SetAudioService(AudioService nextAudioService)
+    {
+        audioService = nextAudioService;
     }
 
     private string FormatValue(int moveValue)
@@ -40,16 +46,5 @@ public class MoveTile : BaseTile
             return $"+{moveValue}";
 
         return moveValue.ToString();
-    }
-
-    private void ConfigureMoveLabel()
-    {
-        Color labelColor = value >= 0 ? PositiveLabelColor : NegativeLabelColor;
-        ConfigureTileLabelStyle(
-            labelColor,
-            3.8f,
-            new Vector2(0.95f, 0.48f),
-            new Vector3(0f, 0.08f, -0.1f)
-        );
     }
 }

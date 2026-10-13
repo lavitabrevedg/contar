@@ -5,7 +5,7 @@ using UnityEngine;
 
 public static class ProgressFeatureSetup
 {
-    private const int MaxCatalogStageCount = 24;
+    private const int MaxCatalogStageCount = 25;
     private const string StagesFolder = "Assets/Data/Stages";
     private const string ResourcesFolder = "Assets/Resources";
     private const string SettingDatasFolder = "Assets/Resources/SettingDatas";

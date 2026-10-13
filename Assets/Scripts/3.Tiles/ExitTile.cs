@@ -11,8 +11,18 @@ public class ExitTile : BaseTile
     public override void Init(SerializedTile data)
     {
         condition = data.exitCondition;
-        ApplyConditionSprite();
+        ShowBaseVisual();
         SetTileLabel(string.Empty);
+    }
+
+    public void ShowBaseVisual()
+    {
+        ApplySprite(freeExitSprite);
+    }
+
+    public void RevealConditionVisual()
+    {
+        ApplySprite(GetSpriteForCondition());
     }
 
     public override void OnPlayerEnter()
@@ -59,17 +69,16 @@ public class ExitTile : BaseTile
         }
     }
 
-    private void ApplyConditionSprite()
+    private void ApplySprite(Sprite sprite)
     {
         SpriteRenderer tileSpriteRenderer = GetComponent<SpriteRenderer>();
-        Sprite conditionSprite = GetSpriteForCondition();
 
-        if (tileSpriteRenderer == null || conditionSprite == null)
+        if (tileSpriteRenderer == null || sprite == null)
         {
             return;
         }
 
-        tileSpriteRenderer.sprite = conditionSprite;
+        tileSpriteRenderer.sprite = sprite;
     }
 
     private Sprite GetSpriteForCondition()

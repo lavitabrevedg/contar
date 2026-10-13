@@ -36,7 +36,16 @@ public sealed class OptimizationProfileData
     public ulong buildReportBytes;
     public double buildDurationSeconds;
     public string buildResult;
+    public List<OptimizationBuildAssetData> largestPackedAssets = new List<OptimizationBuildAssetData>();
+    public List<OptimizationBuildAssetData> allPackedAssets = new List<OptimizationBuildAssetData>();
     public string errorMessage;
+}
+
+[Serializable]
+public sealed class OptimizationBuildAssetData
+{
+    public string path;
+    public ulong packedBytes;
 }
 
 public static class OptimizationStatistics

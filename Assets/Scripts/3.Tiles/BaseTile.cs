@@ -21,11 +21,17 @@ public abstract class BaseTile : MonoBehaviour
 
     protected void SetTileLabel(string text)
     {
+        SetTileLabel(text, true);
+    }
+
+    protected void SetTileLabel(string text, bool applyDefaultStyle)
+    {
         EnsureLabelText();
 
         if (labelText == null) return;
 
-        ConfigureLabelText();
+        if (applyDefaultStyle)
+            ConfigureLabelText();
 
         bool hasText = !string.IsNullOrWhiteSpace(text);
         labelText.gameObject.SetActive(hasText);
@@ -46,6 +52,16 @@ public abstract class BaseTile : MonoBehaviour
             labelText.rectTransform.sizeDelta = sizeDelta;
 
         labelText.transform.localPosition = localPosition;
+    }
+
+    protected void SetTileLabelColor(Color color)
+    {
+        EnsureLabelText();
+
+        if (labelText == null)
+            return;
+
+        labelText.color = color;
     }
 
     protected void ClearTileLabelAnimated()

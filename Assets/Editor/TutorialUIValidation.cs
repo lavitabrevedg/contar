@@ -23,8 +23,6 @@ public static class TutorialUIValidation
         "Assets/Art/Effects/Hint/Generated/HintGlowMote.png";
     private const string HintPathTexturePath =
         "Assets/Art/Effects/Hint/Generated/HintPathLight.png";
-    private const string HintButtonPrefabPath =
-        "Assets/Art/Effects/Hint/Generated/HintButtonGuidanceGlow.prefab";
     private const string HintRoutePrefabPath =
         "Assets/Art/Effects/Hint/Generated/HintRouteGuidanceLight.prefab";
     private const float SafeMargin = 24f;
@@ -44,7 +42,6 @@ public static class TutorialUIValidation
         ValidateTutorialHierarchy(serializedView);
         ValidateSwipeTutorialHierarchy(serializedView);
         ValidateHintButtonParticle(serializedView);
-        ValidateDestroyedHintParticleHandling();
         ValidateResultDismissal(gameUIView, serializedView);
         ValidateStageOne();
         ValidateStageFour();
@@ -164,23 +161,14 @@ public static class TutorialUIValidation
             throw new InvalidOperationException("Hint button particle effect must be attached to the Hint button.");
 
         SerializedObject serializedEffect = new SerializedObject(particleEffect);
-        GameObject particlePrefab = GetRequiredReference<GameObject>(serializedEffect, "particlePrefab");
-        if (particlePrefab.GetComponentInChildren<ParticleSystem>(true) == null)
-            throw new InvalidOperationException("Hint button particle prefab must contain a ParticleSystem.");
+        Sprite particleSprite = GetRequiredReference<Sprite>(serializedEffect, "particleSprite");
+        if (AssetDatabase.GetAssetPath(particleSprite) != HintGlowTexturePath)
+            throw new InvalidOperationException("Hint button must use the generated guidance sprite.");
 
-        string particlePrefabPath = AssetDatabase.GetAssetPath(particlePrefab);
-        if (particlePrefabPath != HintButtonPrefabPath)
-            throw new InvalidOperationException("Hint button must use the generated guidance glow prefab.");
-
-        SerializedProperty particleScale = serializedEffect.FindProperty("particleScale");
-        SerializedProperty screenOffset = serializedEffect.FindProperty("screenOffset");
-        if (particleScale == null || !Mathf.Approximately(particleScale.floatValue, 1f))
-            throw new InvalidOperationException("Hint button particle scale must match the generated prefab scale.");
-
-        if (screenOffset == null || screenOffset.vector2Value != Vector2.zero)
-            throw new InvalidOperationException("Hint button particle must start at the button center.");
-
-        ValidateHintButtonScreenCenter(particleEffect, hintButton);
+        ValidateFloatProperty(serializedEffect, "effectPadding", 180f);
+        ValidateFloatProperty(serializedEffect, "cycleDuration", 1.35f);
+        ValidateFloatProperty(serializedEffect, "baseRadius", 62f);
+        ValidateFloatProperty(serializedEffect, "riseDistance", 42f);
 
         GameUIView gameUIView = serializedView.targetObject as GameUIView;
         FieldInfo isPlayingField = typeof(HintButtonParticleEffect).GetField(
@@ -200,10 +188,6 @@ public static class TutorialUIValidation
         ValidateHintTexture(HintGlowTexturePath);
         ValidateHintTexture(HintPathTexturePath);
         ValidateHintParticlePrefab(
-            HintButtonPrefabPath,
-            HintGlowTexturePath,
-            ParticleSystemRenderSpace.View);
-        ValidateHintParticlePrefab(
             HintRoutePrefabPath,
             HintPathTexturePath,
             ParticleSystemRenderSpace.Local);
@@ -211,29 +195,15 @@ public static class TutorialUIValidation
         ValidateHintRouteDirection();
     }
 
-    private static void ValidateHintButtonScreenCenter(
-        HintButtonParticleEffect particleEffect,
-        Button hintButton)
+    private static void ValidateFloatProperty(
+        SerializedObject serializedObject,
+        string propertyName,
+        float expectedValue)
     {
-        MethodInfo getButtonScreenCenterMethod = typeof(HintButtonParticleEffect).GetMethod(
-            "GetButtonScreenCenter",
-            BindingFlags.Instance | BindingFlags.NonPublic);
-        RectTransform hintButtonRect = hintButton.transform as RectTransform;
-        if (getButtonScreenCenterMethod == null || hintButtonRect == null)
-            throw new InvalidOperationException("Hint button screen-center validation is unavailable.");
-
-        Vector3[] worldCorners = new Vector3[4];
-        hintButtonRect.GetWorldCorners(worldCorners);
-        Vector3 expectedWorldCenter = (worldCorners[0] + worldCorners[2]) * 0.5f;
-        Vector2 expectedScreenCenter =
-            RectTransformUtility.WorldToScreenPoint(null, expectedWorldCenter);
-        object screenCenterResult =
-            getButtonScreenCenterMethod.Invoke(particleEffect, new object[] { null });
-        if (!(screenCenterResult is Vector2)
-            || Vector2.Distance((Vector2)screenCenterResult, expectedScreenCenter) > 0.01f)
-        {
-            throw new InvalidOperationException("Hint particle must follow the RectTransform center, not its pivot.");
-        }
+        SerializedProperty serializedProperty = serializedObject.FindProperty(propertyName);
+        if (serializedProperty == null
+            || !Mathf.Approximately(serializedProperty.floatValue, expectedValue))
+            throw new InvalidOperationException($"Unexpected hint guidance setting: {propertyName}");
     }
 
     private static void ValidateHintTexture(string texturePath)
@@ -382,45 +352,6 @@ public static class TutorialUIValidation
         }
     }
 
-    private static void ValidateDestroyedHintParticleHandling()
-    {
-        GameObject validationEffectObject = new GameObject(
-            "HintParticleDestroyedReferenceValidation",
-            typeof(HintButtonParticleEffect));
-        GameObject validationParticleObject = new GameObject(
-            "DestroyedHintParticle",
-            typeof(ParticleSystem));
-        try
-        {
-            HintButtonParticleEffect validationEffect =
-                validationEffectObject.GetComponent<HintButtonParticleEffect>();
-            ParticleSystem destroyedParticleSystem =
-                validationParticleObject.GetComponent<ParticleSystem>();
-            FieldInfo particleSystemsField = typeof(HintButtonParticleEffect).GetField(
-                "particleSystems",
-                BindingFlags.Instance | BindingFlags.NonPublic);
-            MethodInfo stopParticlesMethod = typeof(HintButtonParticleEffect).GetMethod(
-                "StopParticles",
-                BindingFlags.Instance | BindingFlags.NonPublic);
-            if (validationEffect == null || particleSystemsField == null || stopParticlesMethod == null)
-                throw new InvalidOperationException("Destroyed hint particle validation is unavailable.");
-
-            particleSystemsField.SetValue(
-                validationEffect,
-                new ParticleSystem[] { destroyedParticleSystem });
-            UnityEngine.Object.DestroyImmediate(validationParticleObject);
-            stopParticlesMethod.Invoke(validationEffect, null);
-        }
-        finally
-        {
-            if (validationParticleObject != null)
-                UnityEngine.Object.DestroyImmediate(validationParticleObject);
-
-            if (validationEffectObject != null)
-                UnityEngine.Object.DestroyImmediate(validationEffectObject);
-        }
-    }
-
     private static void ValidateSpotlightMesh(TutorialSpotlightGraphic tutorialSpotlight)
     {
         MethodInfo populateMeshMethod = typeof(TutorialSpotlightGraphic).GetMethod(
@@ -444,7 +375,9 @@ public static class TutorialUIValidation
 
     private static void ValidateTutorialFont(TMP_Text textComponent, string role)
     {
-        if (textComponent.font == null || !textComponent.font.name.Contains("Pretendard"))
+        if (textComponent.font == null
+            || (!textComponent.font.name.Contains("Pretendard")
+                && !textComponent.font.name.Contains("Hakgyoansim")))
             throw new InvalidOperationException($"Tutorial {role} text does not use the Korean-capable font.");
     }
 
@@ -656,16 +589,26 @@ public static class TutorialUIValidation
 
         ValidateLocalizedEntry(englishTable, "Tutorial.PositiveMoveTile", "+ Move Tile\nStep on it to gain the shown number of moves.");
         ValidateLocalizedEntry(englishTable, "Tutorial.NegativeMoveTile", "- Move Tile\nStep on it to lose the shown number of moves.");
-        ValidateLocalizedEntry(englishTable, "Tutorial.ExitConditionOdd", "Exit Condition\nYou can exit only when the remaining moves are odd.");
-        ValidateLocalizedEntry(englishTable, "Tutorial.ExitConditionEven", "Exit Condition\nYou can exit only when the remaining moves are even.");
-        ValidateLocalizedEntry(englishTable, "Tutorial.NumberObstacle", "Number Obstacle\nSpend the shown number of moves to push it.");
+        ValidateLocalizedEntry(
+            englishTable,
+            "Tutorial.ExitCondition",
+            "Exit Condition\nTo clear the stage, reach the exit with a remaining move count that matches its condition.");
+        ValidateLocalizedEntry(
+            englishTable,
+            "Tutorial.NumberObstacle",
+            "Number Obstacle\nSpend the shown number of moves to push it.\nPush it into a wall to remove it.");
         ValidateLocalizedEntry(englishTable, "Tutorial.Swipe", "Swipe right to move.");
 
         ValidateLocalizedEntry(koreanTable, "Tutorial.PositiveMoveTile", "+ 이동 타일\n밟으면 표시된 수만큼 이동 횟수가 늘어납니다.");
         ValidateLocalizedEntry(koreanTable, "Tutorial.NegativeMoveTile", "- 이동 타일\n밟으면 표시된 수만큼 이동 횟수가 줄어듭니다.");
-        ValidateLocalizedEntry(koreanTable, "Tutorial.ExitConditionOdd", "출구 조건\n남은 이동 횟수가 홀수일 때만 나갈 수 있습니다.");
-        ValidateLocalizedEntry(koreanTable, "Tutorial.ExitConditionEven", "출구 조건\n남은 이동 횟수가 짝수일 때만 나갈 수 있습니다.");
-        ValidateLocalizedEntry(koreanTable, "Tutorial.NumberObstacle", "숫자 장애물\n표시된 숫자만큼 이동 횟수를 사용해 밀 수 있습니다.");
+        ValidateLocalizedEntry(
+            koreanTable,
+            "Tutorial.ExitCondition",
+            "출구 조건\n출구에 도착했을 때 남은 이동 횟수가 출구 조건과 일치해야 클리어할 수 있습니다.");
+        ValidateLocalizedEntry(
+            koreanTable,
+            "Tutorial.NumberObstacle",
+            "숫자 장애물\n표시된 숫자만큼 이동 횟수를 사용해 밀 수 있습니다.\n벽으로 밀어야지만 제거할 수 있습니다.");
         ValidateLocalizedEntry(koreanTable, "Tutorial.Swipe", "화면을 오른쪽으로 밀어 이동하세요.");
     }
 

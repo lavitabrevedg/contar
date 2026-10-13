@@ -1,0 +1,157 @@
+{
+    "label": "after-clean",
+    "measuredAtUtc": "",
+    "unityVersion": "",
+    "activeBuildTarget": "",
+    "frameSampleCount": 0,
+    "mainThreadAverageMs": 0.0,
+    "mainThreadP95Ms": 0.0,
+    "mainThreadP99Ms": 0.0,
+    "gcAllocatedAverageBytes": 0,
+    "gcAllocatedPeakBytes": 0,
+    "totalUsedMemoryBytes": 0,
+    "totalReservedMemoryBytes": 0,
+    "drawCallsAverage": 0,
+    "batchesAverage": 0,
+    "mapGenerationIterations": 0,
+    "mapGenerationAverageMs": 0.0,
+    "mapGenerationP95Ms": 0.0,
+    "mapGenerationAverageManagedBytes": 0,
+    "solverStageCount": 0,
+    "solverIterationsPerStage": 0,
+    "solverAverageMs": 0.0,
+    "solverAverageManagedBytes": 0,
+    "solverMaximumStatesExplored": 0,
+    "fontAssetFileBytes": 0,
+    "fontAtlasRuntimeBytes": 0,
+    "fontAtlasWidth": 0,
+    "fontAtlasHeight": 0,
+    "fontCharacterCount": 0,
+    "apkFileBytes": 85500672,
+    "buildReportBytes": 1288431123,
+    "buildDurationSeconds": 804.1394623,
+    "buildResult": "Succeeded",
+    "largestPackedAssets": [
+        {
+            "path": "Assets/TextMesh Pro/Fonts/Digitalt SDF.asset",
+            "packedBytes": 16789640
+        },
+        {
+            "path": "Assets/Art/UI/InGame/SwipeGestureHand.png",
+            "packedBytes": 6299820
+        },
+        {
+            "path": "Assets/Art/UI/InGame/ResultPanel.png",
+            "packedBytes": 5342384
+        },
+        {
+            "path": "Assets/Audio/BGM/Deep_In_Space.wav",
+            "packedBytes": 4496772
+        },
+        {
+            "path": "Built-in Texture2D: Splash Screen Unity Logo",
+            "packedBytes": 2796408
+        },
+        {
+            "path": "Assets/Audio/BGM/RedsenGameMusic_Afternoon_Cute_Casual_Loopable.wav",
+            "packedBytes": 1711492
+        },
+        {
+            "path": "Assets/Art/UI/InGame/SettingPanel.png",
+            "packedBytes": 1586772
+        },
+        {
+            "path": "Assets/TextMesh Pro/Fonts/Pretendard-SemiBold.otf",
+            "packedBytes": 1584110
+        },
+        {
+            "path": "Assets/Art/UI/Lobby/Standalone/Contar.png",
+            "packedBytes": 1580256
+        },
+        {
+            "path": "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset",
+            "packedBytes": 1078488
+        },
+        {
+            "path": "Built-in Texture2D: sactx-0-1024x1024-ASTC 4x4-CommonUIAtlas-cafb786d",
+            "packedBytes": 1048768
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Shaders/2D/Light2D.shader",
+            "packedBytes": 823048
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Shaders/PostProcessing/UberPost.shader",
+            "packedBytes": 811188
+        },
+        {
+            "path": "Resources/unity_builtin_extra",
+            "packedBytes": 565116
+        },
+        {
+            "path": "Assets/Art/UI/InGame/TutorialPanel.png",
+            "packedBytes": 478288
+        },
+        {
+            "path": "Assets/TextMesh Pro/Fonts/Pretendard-SemiBold SDF.asset",
+            "packedBytes": 408516
+        },
+        {
+            "path": "Assets/TextMesh Pro/Fonts/LiberationSans.ttf",
+            "packedBytes": 352734
+        },
+        {
+            "path": "Assets/TextMesh Pro/Sprites/EmojiOne.png",
+            "packedBytes": 349696
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/SMAA/AreaTex.tga",
+            "packedBytes": 268952
+        },
+        {
+            "path": "Assets/Art/Background/GameBackGround.png",
+            "packedBytes": 263284
+        },
+        {
+            "path": "Built-in Texture2D: sactx-0-1024x256-ASTC 4x4-LobbyUIAtlas-043e4ea7",
+            "packedBytes": 262332
+        },
+        {
+            "path": "Assets/Art/Effects/Hint/Generated/HintPathLight.png",
+            "packedBytes": 262300
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/FilmGrain/Medium05.png",
+            "packedBytes": 262296
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/FilmGrain/Medium01.png",
+            "packedBytes": 262296
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/FilmGrain/Large01.png",
+            "packedBytes": 262296
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/FilmGrain/Thin02.png",
+            "packedBytes": 262296
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/FilmGrain/Medium02.png",
+            "packedBytes": 262296
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/FilmGrain/Thin01.png",
+            "packedBytes": 262296
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/FilmGrain/Large02.png",
+            "packedBytes": 262296
+        },
+        {
+            "path": "Packages/com.unity.render-pipelines.universal/Textures/FilmGrain/Medium04.png",
+            "packedBytes": 262296
+        }
+    ],
+    "errorMessage": ""
+}

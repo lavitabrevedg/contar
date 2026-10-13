@@ -1,0 +1,38 @@
+﻿Applications Graphics Acceleration Info:
+Uptime: 1244774310 Realtime: 2078029469
+
+** Graphics info for pid 10937 [com.peachtreestudio.contar] **
+GraphicBufferAllocator buffers:
+            Handle |         Size |     W (Stride) x H | Layers |   Format |      Usage | Requestor
+0xb4000076f1df2470 | 17940.00 KiB | 1440 (1472) x 3120 |      1 |        1 | 0x10000b00 | 18a33b4 SurfaceView[com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity]@0#1(BLAST Consumer)1
+0xb4000076f1dfd7e0 | 17940.00 KiB | 1440 (1472) x 3120 |      1 |        1 | 0x10000b00 | 18a33b4 SurfaceView[com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity]@0#1(BLAST Consumer)1
+0xb4000076f1dfdc00 | 17940.00 KiB | 1440 (1472) x 3120 |      1 |        1 | 0x10000b00 | 18a33b4 SurfaceView[com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity]@0#1(BLAST Consumer)1
+0xb4000076f1dfed30 | 17940.00 KiB | 1440 (1472) x 3120 |      1 |        1 | 0x10000b00 | 18a33b4 SurfaceView[com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity]@0#1(BLAST Consumer)1
+0xb4000076f1e02220 | 17940.00 KiB | 1440 (1472) x 3120 |      1 |        1 | 0x     933 | VRI[UnityPlayerGameActivity]@a48bfd9#0(BLAST Consumer)0
+0xb4000076f1e03820 | 17940.00 KiB | 1440 (1472) x 3120 |      1 |        1 | 0x     933 | VRI[UnityPlayerGameActivity]@a48bfd9#0(BLAST Consumer)0
+Total allocated by GraphicBufferAllocator (estimate): 107640.00 KB
+Imported gralloc buffers:
++ name:18a33b4 SurfaceView[com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity]@0#1(BLAST Consumer)1, id:656215, size:18040.00KiB, w/h:1440x3120, usage: 0x10000b00, req fmt:1, fourcc/mod:0/0, dataspace: 0x8810000, compressed: true
++ name:18a33b4 SurfaceView[com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity]@0#1(BLAST Consumer)1, id:656213, size:18040.00KiB, w/h:1440x3120, usage: 0x10000b00, req fmt:1, fourcc/mod:0/0, dataspace: 0x8810000, compressed: true
++ name:18a33b4 SurfaceView[com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity]@0#1(BLAST Consumer)1, id:656216, size:18040.00KiB, w/h:1440x3120, usage: 0x10000b00, req fmt:1, fourcc/mod:0/0, dataspace: 0x8810000, compressed: true
++ name:18a33b4 SurfaceView[com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity]@0#1(BLAST Consumer)1, id:656214, size:18040.00KiB, w/h:1440x3120, usage: 0x10000b00, req fmt:1, fourcc/mod:0/0, dataspace: 0x8810000, compressed: true
++ name:VRI[UnityPlayerGameActivity]@a48bfd9#0(BLAST Consumer)0, id:656204, size:18032.00KiB, w/h:1440x3120, usage: 0x933, req fmt:1, fourcc/mod:875708993/0, dataspace: 0x0, compressed: false
++ name:VRI[UnityPlayerGameActivity]@a48bfd9#0(BLAST Consumer)0, id:656203, size:18032.00KiB, w/h:1440x3120, usage: 0x933, req fmt:1, fourcc/mod:875708993/0, dataspace: 0x0, compressed: false
+Total imported by gralloc: 108224.00KiB
+
+Profile data in ms:
+
+	com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity/android.view.ViewRootImpl@27bf11 (visibility=0)
+View hierarchy:
+
+  com.peachtreestudio.contar/com.unity3d.player.UnityPlayerGameActivity/android.view.ViewRootImpl@27bf11
+  9 views, 11.32 kB of render nodes
+
+
+Total ViewRootImpl   : 1
+Total attached Views : 9
+Total RenderNode     : 11.32 kB (used) / 11.32 kB (capacity)
+
+Total STB frames rendered : 0
+  ProcessConfig={1.0 450mcc6mnc [ko_KR] ldltr sw384dp w384dp h832dp 600dpi nrml long compactNeeded hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1440, 3120) mAppBounds=Rect(0, 0 - 1440, 3120) mMaxBounds=Rect(0, 0 - 1440, 3120) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0 mStageConfig=undefined mEmbedActivityMode=undefined mPopOver=off mOverlappingWithCutout=false} s.18695 fontWeightAdjustment=0 ff=0 bf=-1 bts=0 cst=1.0 nightDim=0 themeSeq=0}
+  Application ResourcesConfig={1.0 450mcc6mnc [ko_KR] ldltr sw384dp w384dp h832dp 600dpi nrml long compactNeeded hdr widecg port night finger -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1440, 3120) mAppBounds=Rect(0, 0 - 1440, 3120) mMaxBounds=Rect(0, 0 - 1440, 3120) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0 mStageConfig=undefined mEmbedActivityMode=undefined mPopOver=off mOverlappingWithCutout=false} s.18695 fontWeightAdjustment=0 ff=0 bf=-1 bts=0 cst=1.0 nightDim=0 themeSeq=0}

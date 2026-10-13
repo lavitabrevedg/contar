@@ -26,6 +26,7 @@ public class GoogleAdMobService : MonoBehaviour, IAdService
     private bool isShowing;
     private bool hasEarnedReward;
     private bool isDestroyed;
+    private volatile bool hasQueuedMainThreadActions;
 
     private void Awake()
     {
@@ -54,6 +55,9 @@ public class GoogleAdMobService : MonoBehaviour, IAdService
 
     private void Update()
     {
+        if (!hasQueuedMainThreadActions)
+            return;
+
         ExecuteQueuedMainThreadActions();
     }
 
@@ -346,6 +350,7 @@ public class GoogleAdMobService : MonoBehaviour, IAdService
         lock (mainThreadActionsLock)
         {
             mainThreadActions.Enqueue(action);
+            hasQueuedMainThreadActions = true;
         }
     }
 
@@ -357,7 +362,10 @@ public class GoogleAdMobService : MonoBehaviour, IAdService
             lock (mainThreadActionsLock)
             {
                 if (mainThreadActions.Count <= 0)
+                {
+                    hasQueuedMainThreadActions = false;
                     return;
+                }
 
                 action = mainThreadActions.Dequeue();
             }
@@ -371,6 +379,7 @@ public class GoogleAdMobService : MonoBehaviour, IAdService
         lock (mainThreadActionsLock)
         {
             mainThreadActions.Clear();
+            hasQueuedMainThreadActions = false;
         }
     }
 }

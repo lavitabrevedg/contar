@@ -1,0 +1,27 @@
+{
+    "measuredAtUtc": "2026-08-14T13:20:24.5056900Z",
+    "deviceModel": "samsung SM-S936N",
+    "operatingSystem": "Android OS 16 / API-36 (BP4A.251205.006/S936NKSSBCZG3)",
+    "graphicsDeviceName": "Adreno (TM) 830",
+    "systemMemoryMb": 11113,
+    "startupRealtimeSeconds": 2.0645591145369086,
+    "scenarios": [
+        {
+            "name": "LobbyScene",
+            "startedAtSeconds": 2.1557806254352305,
+            "completedAtSeconds": 14.38859785944101,
+            "frameSampleCount": 600,
+            "frameAverageMs": 16.68282317618529,
+            "frameP95Ms": 16.68461598455906,
+            "frameP99Ms": 16.6856087744236,
+            "mainThreadAverageMs": 16.66442369,
+            "mainThreadP95Ms": 17.219011,
+            "gcAllocatedAverageBytes": 16,
+            "gcAllocatedPeakBytes": 9714,
+            "cpuFrameAverageMs": 16.6833164,
+            "gpuFrameAverageMs": 2.9521632783333349,
+            "totalUsedMemoryBytes": 344032764,
+            "totalReservedMemoryBytes": 485971200
+        }
+    ]
+}

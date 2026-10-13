@@ -18,8 +18,12 @@ public static class ContarOptimizationProfiler
     private const string StateKey = "ContarOptimizationProfiler.State";
     private const string LabelKey = "ContarOptimizationProfiler.Label";
     private const string RunInBackgroundKey = "ContarOptimizationProfiler.RunInBackground";
+    private const string AutoQuitKey = "ContarOptimizationProfiler.AutoQuit";
+    private const string TargetFrameRateKey = "ContarOptimizationProfiler.TargetFrameRate";
+    private const string VSyncCountKey = "ContarOptimizationProfiler.VSyncCount";
     private const string EnterPlayState = "EnterPlay";
     private const string ExitPlayState = "ExitPlay";
+    private const int LargestPackedAssetCount = 30;
     private const int WarmupFrameCount = 120;
     private const int MeasurementFrameCount = 600;
     private const int MapGenerationIterationCount = 20;
@@ -64,11 +68,22 @@ public static class ContarOptimizationProfiler
         BeginProfile("after");
     }
 
+    public static void RunProfileFromCommandLine()
+    {
+        string label = GetCommandLineArgument("-optimizationProfileLabel", "profile");
+        SessionState.SetBool(AutoQuitKey, true);
+        BeginProfile(label);
+    }
+
     public static void RunBuildOnlyFromCommandLine()
     {
         string label = GetCommandLineArgument("-optimizationProfileLabel", "baseline");
+        bool useCleanBuild = string.Equals(
+            GetCommandLineArgument("-optimizationCleanBuild", "false"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
         OptimizationProfileData profileData = ReadProfile(label);
-        CaptureAndroidBuildProfile(profileData);
+        CaptureAndroidBuildProfile(profileData, useCleanBuild);
         WriteProfile(profileData);
 
         if (!string.Equals(profileData.buildResult, BuildResult.Succeeded.ToString(), StringComparison.Ordinal))
@@ -86,6 +101,8 @@ public static class ContarOptimizationProfiler
         SessionState.SetString(LabelKey, label);
         SessionState.SetString(StateKey, EnterPlayState);
         SessionState.SetBool(RunInBackgroundKey, Application.runInBackground);
+        SessionState.SetInt(TargetFrameRateKey, Application.targetFrameRate);
+        SessionState.SetInt(VSyncCountKey, QualitySettings.vSyncCount);
         Application.runInBackground = true;
 
         UnityEngine.Debug.Log($"[Optimization] Starting {label} profile.");
@@ -161,6 +178,8 @@ public static class ContarOptimizationProfiler
     private static void StartRecorders()
     {
         ResetRuntimeState();
+        QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = -1;
         mainThreadRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread", MeasurementFrameCount);
         gcAllocatedRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", MeasurementFrameCount);
         totalUsedMemoryRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "Total Used Memory");
@@ -262,6 +281,7 @@ public static class ContarOptimizationProfiler
         isCompletingEditMode = true;
         string label = SessionState.GetString(LabelKey, "profile");
         OptimizationProfileData profileData = ReadProfile(label);
+        bool shouldAutoQuit = SessionState.GetBool(AutoQuitKey, false);
 
         try
         {
@@ -277,11 +297,19 @@ public static class ContarOptimizationProfiler
         {
             WriteProfile(profileData);
             Application.runInBackground = SessionState.GetBool(RunInBackgroundKey, Application.runInBackground);
+            Application.targetFrameRate = SessionState.GetInt(TargetFrameRateKey, Application.targetFrameRate);
+            QualitySettings.vSyncCount = SessionState.GetInt(VSyncCountKey, QualitySettings.vSyncCount);
             SessionState.EraseString(StateKey);
             SessionState.EraseString(LabelKey);
             SessionState.EraseBool(RunInBackgroundKey);
+            SessionState.EraseBool(AutoQuitKey);
+            SessionState.EraseInt(TargetFrameRateKey);
+            SessionState.EraseInt(VSyncCountKey);
             isCompletingEditMode = false;
             UnityEngine.Debug.Log($"[Optimization] Completed {label} profile: {GetProfilePath(label)}");
+
+            if (shouldAutoQuit)
+                EditorApplication.delayCall += () => EditorApplication.Exit(0);
         }
     }
 
@@ -354,8 +382,16 @@ public static class ContarOptimizationProfiler
         profileData.fontCharacterCount = fontAsset.characterTable == null ? 0 : fontAsset.characterTable.Count;
     }
 
-    private static void CaptureAndroidBuildProfile(OptimizationProfileData profileData)
+    private static void CaptureAndroidBuildProfile(
+        OptimizationProfileData profileData,
+        bool useCleanBuild)
     {
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android
+            && !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android))
+        {
+            throw new InvalidOperationException("Failed to switch the active build target to Android.");
+        }
+
         List<string> scenePaths = new List<string>();
         EditorBuildSettingsScene[] buildScenes = EditorBuildSettings.scenes;
         for (int sceneIndex = 0; sceneIndex < buildScenes.Length; sceneIndex++)
@@ -378,18 +414,23 @@ public static class ContarOptimizationProfiler
         {
             EditorUserBuildSettings.buildAppBundle = false;
             PlayerSettings.Android.useCustomKeystore = false;
-            BuildPlayerOptions buildOptions = new BuildPlayerOptions
+            BuildOptions buildOptions = BuildOptions.Development | BuildOptions.CompressWithLz4;
+            if (useCleanBuild)
+                buildOptions |= BuildOptions.CleanBuildCache;
+
+            BuildPlayerOptions buildPlayerOptions = new BuildPlayerOptions
             {
                 scenes = scenePaths.ToArray(),
                 locationPathName = outputPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.Development | BuildOptions.CompressWithLz4
+                options = buildOptions
             };
 
-            BuildReport buildReport = BuildPipeline.BuildPlayer(buildOptions);
+            BuildReport buildReport = BuildPipeline.BuildPlayer(buildPlayerOptions);
             profileData.buildResult = buildReport.summary.result.ToString();
             profileData.buildReportBytes = buildReport.summary.totalSize;
+            CaptureLargestPackedAssets(buildReport, profileData);
             if (buildReport.summary.result == BuildResult.Succeeded && File.Exists(outputPath))
                 profileData.apkFileBytes = new FileInfo(outputPath).Length;
         }
@@ -400,6 +441,44 @@ public static class ContarOptimizationProfiler
             EditorUserBuildSettings.buildAppBundle = previousBuildAppBundle;
             PlayerSettings.Android.useCustomKeystore = previousUseCustomKeystore;
         }
+    }
+
+    private static void CaptureLargestPackedAssets(BuildReport buildReport, OptimizationProfileData profileData)
+    {
+        Dictionary<string, ulong> packedBytesByPath = new Dictionary<string, ulong>(StringComparer.OrdinalIgnoreCase);
+        PackedAssets[] packedAssets = buildReport.packedAssets;
+
+        for (int packedAssetIndex = 0; packedAssetIndex < packedAssets.Length; packedAssetIndex++)
+        {
+            PackedAssetInfo[] contents = packedAssets[packedAssetIndex].contents;
+            for (int contentIndex = 0; contentIndex < contents.Length; contentIndex++)
+            {
+                string sourceAssetPath = contents[contentIndex].sourceAssetPath;
+                if (string.IsNullOrEmpty(sourceAssetPath))
+                    continue;
+
+                ulong existingBytes;
+                packedBytesByPath.TryGetValue(sourceAssetPath, out existingBytes);
+                packedBytesByPath[sourceAssetPath] = existingBytes + contents[contentIndex].packedSize;
+            }
+        }
+
+        List<OptimizationBuildAssetData> packedAssetData = new List<OptimizationBuildAssetData>();
+        foreach (KeyValuePair<string, ulong> packedAssetEntry in packedBytesByPath)
+        {
+            packedAssetData.Add(new OptimizationBuildAssetData
+            {
+                path = packedAssetEntry.Key,
+                packedBytes = packedAssetEntry.Value
+            });
+        }
+
+        packedAssetData.Sort((left, right) => right.packedBytes.CompareTo(left.packedBytes));
+        profileData.allPackedAssets = packedAssetData;
+        profileData.largestPackedAssets = new List<OptimizationBuildAssetData>();
+        int resultCount = Math.Min(LargestPackedAssetCount, packedAssetData.Count);
+        for (int resultIndex = 0; resultIndex < resultCount; resultIndex++)
+            profileData.largestPackedAssets.Add(packedAssetData[resultIndex]);
     }
 
     private static OptimizationProfileData ReadProfile(string label)
@@ -429,7 +508,7 @@ public static class ContarOptimizationProfiler
         if (string.IsNullOrEmpty(projectRoot))
             throw new InvalidOperationException("Could not resolve the project root.");
 
-        return Path.Combine(projectRoot, "Docs", "Optimization", $"{label}.json");
+        return Path.Combine(projectRoot, "Docs", "Optimization", "2026-08-14", $"{label}.json");
     }
 
     private static string GetCommandLineArgument(string argumentName, string defaultValue)

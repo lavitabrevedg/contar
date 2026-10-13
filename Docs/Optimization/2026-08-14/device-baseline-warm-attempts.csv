@@ -1,0 +1,6 @@
+﻿"Iteration","PidBefore","PidAfter","ProcessRetained","WarmRecreateWaitMs","HostElapsedMs","PssKb"
+"1","9259",,"False","484","548","0"
+"2","9689",,"False","500","571","0"
+"3","10045",,"False","502","580","0"
+"4","10343",,"False","456","539","0"
+"5","10633",,"False","460","521","0"

@@ -84,9 +84,6 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        if (mapGenerator != null)
-            mapGenerator.StopHintRoute();
-
         stateModel.SpendMoveCount(result.moveCost);
 
         if (result.pushedObstacle != null)
@@ -94,13 +91,20 @@ public class GameManager : MonoBehaviour
             if (audioService != null)
                 audioService.PlayPush();
 
-            if (result.destroysPushedObstacle)
-                mapGenerator.ReplaceTileWithEmpty(result.obstacleFrom);
-            else
-                mapGenerator.SwapTiles(result.obstacleFrom, result.obstacleTarget);
-
-            if (State == GameState.Playing && CurrentMoveCount <= 0)
-                Fail();
+            isInputBlocked = true;
+            Action obstacleBreakImpact = result.destroysPushedObstacle
+                ? PlayObstacleBreakSound
+                : null;
+            bool pushStarted = mapGenerator.ApplyObstaclePush(
+                result,
+                obstacleBreakImpact,
+                CompleteObstaclePush);
+            if (!pushStarted)
+            {
+                isInputBlocked = false;
+                Debug.LogError("[GameManager] Obstacle push feedback could not start.");
+                CompleteObstaclePush();
+            }
 
             return;
         }
@@ -195,6 +199,8 @@ public class GameManager : MonoBehaviour
     {
         if (State != GameState.Playing) return;
 
+        StopHintRoute();
+
         int stageIndex = GetCurrentStageIndex();
         if (progressService != null)
             progressService.MarkStageCleared(stageIndex);
@@ -211,6 +217,8 @@ public class GameManager : MonoBehaviour
     private void Fail()
     {
         if (State != GameState.Playing) return;
+
+        StopHintRoute();
 
         int stageIndex = GetCurrentStageIndex();
 
@@ -289,6 +297,19 @@ public class GameManager : MonoBehaviour
 
         NotifyMoveBlocked();
 
+        if (State == GameState.Playing && CurrentMoveCount <= 0)
+            Fail();
+    }
+
+    private void PlayObstacleBreakSound()
+    {
+        if (audioService != null)
+            audioService.PlayObstacleBreak();
+    }
+
+    private void CompleteObstaclePush()
+    {
+        isInputBlocked = false;
         if (State == GameState.Playing && CurrentMoveCount <= 0)
             Fail();
     }
