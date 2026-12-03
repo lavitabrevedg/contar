@@ -28,15 +28,6 @@ public static class ExitConditionIntroValidation
     static ExitConditionIntroValidation()
     {
         EditorApplication.playModeStateChanged += OnPlayModeChanged;
-        EditorApplication.delayCall += () =>
-        {
-            string request = System.IO.Path.Combine(Application.dataPath, "../.utmp/check-fast-restarts.pending");
-            if (!System.IO.File.Exists(request)) return;
-            Debug.Log($"[RestartInput] Requested in {SceneManager.GetActiveScene().name}, play={EditorApplication.isPlayingOrWillChangePlaymode}, dirty={SceneManager.GetActiveScene().isDirty}");
-            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
-            System.IO.File.Delete(request);
-            Run();
-        };
     }
 
     [MenuItem("Tools/Contar/Validate Exit Condition Intro")]
@@ -210,6 +201,7 @@ public static class ExitConditionIntroValidation
                 yield return null;
 
             double readyAfter = Time.realtimeSinceStartupAsDouble - clicked;
+            Require(!Read<bool>(flow, "isMapRevealPlaying"), "Input must open when the restart reveal ends.");
             SendSwipe(firstDirection);
             Require(player.IsMoving && game.CurrentMoveCount == stage.startMoveCount - 1, "The first pointer swipe must start exactly one move.");
             while (player.IsMoving)
