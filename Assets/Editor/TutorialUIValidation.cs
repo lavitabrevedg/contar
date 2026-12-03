@@ -39,6 +39,10 @@ public static class TutorialUIValidation
             throw new InvalidOperationException("GameUIView is missing from InGameScene.");
 
         SerializedObject serializedView = new SerializedObject(gameUIView);
+        RectTransform tutorialRoot = GetRequiredReference<RectTransform>(serializedView, "tutorialRoot");
+        if (tutorialRoot.name != "TutorialUI" || tutorialRoot.parent.name != "Canvas_Popup" || tutorialRoot.childCount != 0)
+            throw new InvalidOperationException("Canvas_Popup must have an empty TutorialUI container.");
+
         ValidateTutorialHierarchy(serializedView);
         ValidateSwipeTutorialHierarchy(serializedView);
         ValidateHintButtonParticle(serializedView);
@@ -55,14 +59,17 @@ public static class TutorialUIValidation
 
     private static void ValidateTutorialHierarchy(SerializedObject serializedView)
     {
-        GameObject tutorialDialog = GetRequiredReference<GameObject>(serializedView, "tutorialDialog");
-        TMP_Text tutorialMessageText = GetRequiredReference<TMP_Text>(serializedView, "tutorialMessageText");
-        Button tutorialAdvanceButton = GetRequiredReference<Button>(serializedView, "tutorialAdvanceButton");
-        RectTransform tutorialPanelRect = GetRequiredReference<RectTransform>(serializedView, "tutorialPanelRect");
-        Image tutorialPanelImage = GetRequiredReference<Image>(serializedView, "tutorialPanelImage");
-        TutorialSpotlightGraphic tutorialSpotlight = GetRequiredReference<TutorialSpotlightGraphic>(
-            serializedView,
-            "tutorialSpotlight");
+        TutorialDialogView dialogPrefab = GetRequiredReference<TutorialDialogView>(serializedView, "tutorialDialogPrefab");
+        if (!PrefabUtility.IsPartOfPrefabAsset(dialogPrefab))
+            throw new InvalidOperationException("TutorialDialog must reference a prefab asset.");
+
+        SerializedObject dialogView = new SerializedObject(dialogPrefab);
+        GameObject tutorialDialog = dialogPrefab.gameObject;
+        TMP_Text tutorialMessageText = GetRequiredReference<TMP_Text>(dialogView, "messageText");
+        Button tutorialAdvanceButton = GetRequiredReference<Button>(dialogView, "advanceButton");
+        RectTransform tutorialPanelRect = GetRequiredReference<RectTransform>(dialogView, "panelRect");
+        Image tutorialPanelImage = GetRequiredReference<Image>(dialogView, "panelImage");
+        TutorialSpotlightGraphic tutorialSpotlight = GetRequiredReference<TutorialSpotlightGraphic>(dialogView, "spotlight");
 
         if (tutorialDialog.activeSelf)
             throw new InvalidOperationException("TutorialDialog must be inactive by default.");
@@ -110,14 +117,31 @@ public static class TutorialUIValidation
             throw new InvalidOperationException("Legacy tutorial dimmers must be removed.");
         }
 
-        ValidateSpotlightMesh(tutorialSpotlight);
+        GameObject dialogInstance = UnityEngine.Object.Instantiate(tutorialDialog);
+        dialogInstance.hideFlags = HideFlags.HideAndDontSave;
+        try
+        {
+            RectTransform dialogRect = (RectTransform)dialogInstance.transform;
+            dialogRect.sizeDelta = new Vector2(1080f, 1920f);
+            dialogRect.ForceUpdateRectTransforms();
+            ValidateSpotlightMesh(dialogInstance.GetComponentInChildren<TutorialSpotlightGraphic>(true));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(dialogInstance);
+        }
     }
 
     private static void ValidateSwipeTutorialHierarchy(SerializedObject serializedView)
     {
-        GameObject swipeTutorial = GetRequiredReference<GameObject>(serializedView, "swipeTutorial");
-        Image swipeTutorialHandImage = GetRequiredReference<Image>(serializedView, "swipeTutorialHandImage");
-        TMP_Text swipeTutorialText = GetRequiredReference<TMP_Text>(serializedView, "swipeTutorialText");
+        SwipeTutorialView swipePrefab = GetRequiredReference<SwipeTutorialView>(serializedView, "swipeTutorialPrefab");
+        if (!PrefabUtility.IsPartOfPrefabAsset(swipePrefab))
+            throw new InvalidOperationException("SwipeTutorial must reference a prefab asset.");
+
+        SerializedObject swipeView = new SerializedObject(swipePrefab);
+        GameObject swipeTutorial = swipePrefab.gameObject;
+        Image swipeTutorialHandImage = GetRequiredReference<Image>(swipeView, "handImage");
+        TMP_Text swipeTutorialText = GetRequiredReference<TMP_Text>(swipeView, "instructionText");
 
         if (swipeTutorial.activeSelf)
             throw new InvalidOperationException("SwipeTutorial must be inactive by default.");
@@ -131,9 +155,9 @@ public static class TutorialUIValidation
         if (!Approximately(swipeTutorialHandImage.rectTransform.sizeDelta, new Vector2(260f, 260f)))
             throw new InvalidOperationException("Swipe tutorial hand must use the large 260x260 size.");
 
-        ValidateConstant(typeof(GameUIView), "SwipeTutorialHandSize", 260f);
-        ValidateConstant(typeof(GameUIView), "SwipeTutorialTravelDistance", 600f);
-        ValidateConstant(typeof(GameUIView), "SwipeTutorialDragDuration", 0.75f);
+        ValidateConstant(typeof(SwipeTutorialView), "HandSize", 260f);
+        ValidateConstant(typeof(SwipeTutorialView), "TravelDistance", 600f);
+        ValidateConstant(typeof(SwipeTutorialView), "DragDuration", 0.75f);
 
         ValidateTutorialFont(swipeTutorialText, "swipe");
     }

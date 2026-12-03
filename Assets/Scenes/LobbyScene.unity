@@ -3847,6 +3847,7 @@ MonoBehaviour:
   negativeMoveTileClip: {fileID: 8300000, guid: 5fdb13d3756c84fecac96f5a2d124370, type: 3}
   uiClip: {fileID: 8300000, guid: 29bde6326b4c34ad8a12da475f79b50a, type: 3}
   mapRevealClip: {fileID: 0}
+  keyExitUnlockClip: {fileID: 0}
   sfxVolume: 2.5
   backgroundMusicClip: {fileID: 8300000, guid: ad403fe5cb1141c4db962f01954ad170, type: 3}
   backgroundMusicVolume: 1

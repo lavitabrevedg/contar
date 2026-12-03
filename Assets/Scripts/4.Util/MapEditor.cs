@@ -150,6 +150,8 @@ public class MapEditor : Editor
                     if (isSelected)
                     {
                         tile.type = (TileType)(((int)tile.type + 1) % System.Enum.GetValues(typeof(TileType)).Length);
+                        if (tile.type != TileType.Empty)
+                            tile.hasKey = false;
                         map.rows[y].values[x] = tile;
                         EditorUtility.SetDirty(map);
                         AssetDatabase.SaveAssetIfDirty(map);
@@ -181,6 +183,8 @@ public class MapEditor : Editor
 
         tile.type = (TileType)EditorGUILayout.EnumPopup("Type", tile.type);
 
+        tile.hasKey = tile.type == TileType.Empty && EditorGUILayout.Toggle("Place Key", tile.hasKey);
+
         if (tile.type == TileType.Move || tile.type == TileType.NumberObstacle)
             tile.value = EditorGUILayout.IntField("Value", tile.value);
 
@@ -199,12 +203,13 @@ public class MapEditor : Editor
     {
         switch (tile.type)
         {
-            case TileType.Empty:          return "Empty";
+            case TileType.Empty:          return tile.hasKey ? "Key" : "Empty";
             case TileType.Start:          return "Start";
             case TileType.Exit:           return GetExitLabel(tile.exitCondition);
             case TileType.Move:           return $"M:{FormatMoveValue(tile.value)}";
             case TileType.NumberObstacle: return $"N:{tile.value}";
             case TileType.Wall:           return "Wall";
+            case TileType.Womhole:        return "Warp";
             default:                      return "?";
         }
     }
@@ -225,6 +230,8 @@ public class MapEditor : Editor
                 return "X:O";
             case ExitCondition.EvenOnly:
                 return "X:V";
+            case ExitCondition.KeyRequired:
+                return "X:Key";
             default:
                 return "Exit";
         }
@@ -240,41 +247,21 @@ public class MapEditor : Editor
             case TileType.Move:           return Color.yellow;
             case TileType.NumberObstacle: return Color.red;
             case TileType.Wall:           return Color.gray;
+            case TileType.Womhole:        return new Color(0.65f, 0.55f, 1f);
             default:                      return Color.white;
         }
     }
 
     private bool TryValidateMap(MapData map, out string validationMessage)
     {
-        if (map == null)
-        {
-            validationMessage = "MapData is missing.";
+        if (!PuzzleMechanics.TryGetLayout(map, out PuzzleMechanicLayout layout, out validationMessage))
             return false;
-        }
-
-        if (map.width <= 0 || map.height <= 0)
-        {
-            validationMessage = "Width and Height must be greater than 0.";
-            return false;
-        }
-
-        if (map.rows == null || map.rows.Length != map.height)
-        {
-            validationMessage = "Row count does not match Height.";
-            return false;
-        }
 
         int startCount = 0;
         int exitCount = 0;
 
         for (int y = 0; y < map.height; y++)
         {
-            if (map.rows[y] == null || map.rows[y].values == null || map.rows[y].values.Length != map.width)
-            {
-                validationMessage = $"Row {y} tile count does not match Width.";
-                return false;
-            }
-
             for (int x = 0; x < map.width; x++)
             {
                 SerializedTile tile = map.rows[y].values[x];

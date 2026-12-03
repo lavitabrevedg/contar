@@ -13,6 +13,15 @@ public class StageProgressService : MonoBehaviour
     private const int InitialHighestClearedStageIndex = -1;
     private static int pendingStageIndex = -1;
 
+#if UNITY_EDITOR
+    private const string UnlockAllStagesKey = "contar.testing.unlockAllStages";
+    public static bool UnlockAllStagesForTesting
+    {
+        get => UnityEditor.EditorUserSettings.GetConfigValue(UnlockAllStagesKey) == "1";
+        set => UnityEditor.EditorUserSettings.SetConfigValue(UnlockAllStagesKey, value ? "1" : "0");
+    }
+#endif
+
     public int CurrentStageIndex { get; private set; }
     public int HighestClearedStageIndex { get; private set; }
     public long UpdatedAtUtcTicks { get; private set; }
@@ -114,6 +123,10 @@ public class StageProgressService : MonoBehaviour
 
     public StageClearProgressResult MarkStageCleared(int stageIndex)
     {
+#if UNITY_EDITOR
+        if (UnlockAllStagesForTesting)
+            return new StageClearProgressResult(false);
+#endif
         int clampedStageIndex = Mathf.Max(InitialStageIndex, stageIndex);
         bool wasNewClear = clampedStageIndex > HighestClearedStageIndex;
 

@@ -109,6 +109,74 @@ MonoBehaviour:
     m_Key: button.PrivacyPolicy
     m_Metadata:
       m_Items: []
+  - m_Id: 36340810143563776
+    m_Key: Tutorial.Womhole
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36340810206478336
+    m_Key: Tutorial.KeyExit
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000100
+    m_Key: "Hint.Title"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000101
+    m_Key: "Hint.Offer"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000102
+    m_Key: "Hint.NoRoute"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000103
+    m_Key: "Hint.NoReward"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000104
+    m_Key: "Hint.OK"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000105
+    m_Key: "Hint.Push"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000106
+    m_Key: "Hint.Move"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000107
+    m_Key: "Hint.Warp"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000108
+    m_Key: "Hint.Deliver"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000109
+    m_Key: "Hint.Right"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000110
+    m_Key: "Hint.Left"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000111
+    m_Key: "Hint.Up"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000112
+    m_Key: "Hint.Down"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000113
+    m_Key: "Hint.Preview"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000114
+    m_Key: "Hint.Next"
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

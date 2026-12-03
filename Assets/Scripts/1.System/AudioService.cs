@@ -23,6 +23,7 @@ public class AudioService : MonoBehaviour
     [SerializeField] private AudioClip negativeMoveTileClip;
     [SerializeField] private AudioClip uiClip;
     [SerializeField] private AudioClip mapRevealClip;
+    [SerializeField] private AudioClip keyExitUnlockClip;
     [SerializeField, Range(0f, 3f)] private float sfxVolume = 1.8f;
     [SerializeField] private AudioClip backgroundMusicClip;
     [SerializeField, Range(0f, 1f)] private float backgroundMusicVolume = 0.35f;
@@ -107,6 +108,11 @@ public class AudioService : MonoBehaviour
     public void PlayMapReveal()
     {
         Play(mapRevealClip);
+    }
+
+    public void PlayKeyExitUnlock()
+    {
+        Play(keyExitUnlockClip);
     }
 
     public void PlayBackgroundMusic()

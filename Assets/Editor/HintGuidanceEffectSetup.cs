@@ -87,12 +87,33 @@ public static class HintGuidanceEffectSetup
         {
             ParticleSystem particleSystem = effectObject.AddComponent<ParticleSystem>();
             ConfigureRouteParticleSystem(particleSystem, material);
+            AddArrowArtwork(effectObject);
             return PrefabUtility.SaveAsPrefabAsset(effectObject, RoutePrefabPath);
         }
         finally
         {
             UnityEngine.Object.DestroyImmediate(effectObject);
         }
+    }
+
+    internal static void AddArrowArtwork(GameObject marker)
+    {
+        SpriteRenderer front = AddChevron(marker, "HintChevron", "HintArrowMint");
+        SpriteRenderer rear = AddChevron(marker, "PushChevron", "HintArrowGold");
+        rear.enabled = false;
+        SerializedObject motion = new SerializedObject(marker.AddComponent<HintArrowMotion>());
+        motion.FindProperty("front").objectReferenceValue = front;
+        motion.FindProperty("rear").objectReferenceValue = rear;
+        motion.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static SpriteRenderer AddChevron(GameObject marker, string childName, string spriteName)
+    {
+        GameObject child = new GameObject(childName);
+        child.transform.SetParent(marker.transform, false);
+        SpriteRenderer renderer = child.AddComponent<SpriteRenderer>();
+        renderer.sprite = LoadRequiredAsset<Sprite>($"{EffectFolderPath}/{spriteName}.png");
+        return renderer;
     }
 
     private static void ConfigureRouteParticleSystem(ParticleSystem particleSystem, Material material)

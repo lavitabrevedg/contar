@@ -103,6 +103,6 @@ public class MoveResolver
             return result;
         }
 
-        return MoveResult.Allowed(targetGrid, 1);
+        return MoveResult.Allowed(targetGrid, PuzzleMechanics.GetEntryMoveCost(targetTile is WomholeTile));
     }
 }

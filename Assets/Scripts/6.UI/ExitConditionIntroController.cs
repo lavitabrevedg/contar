@@ -48,6 +48,8 @@ public class ExitConditionIntroController : MonoBehaviour
     private Color hudTextDefaultColor;
     private bool isHudTextColorCached;
     private bool isAwaitingLocalizedText;
+    private bool isTextTravelComplete;
+    private bool isExitEffectComplete;
 
     private void Awake()
     {
@@ -62,6 +64,11 @@ public class ExitConditionIntroController : MonoBehaviour
     private void OnDestroy()
     {
         conditionLocalizedString.StringChanged -= OnConditionTextChanged;
+    }
+
+    public void Stop()
+    {
+        StopPresentation(true);
     }
 
     public bool Play(ExitCondition condition, TMP_Text nextHudText, ExitTile nextExitTile, Action onCompleted)
@@ -156,6 +163,8 @@ public class ExitConditionIntroController : MonoBehaviour
         introRectTransform.anchoredPosition = Vector2.zero;
         introRectTransform.localScale = Vector3.one * Mathf.Max(0.01f, introTextStartScale);
         introCanvasGroup.alpha = 0f;
+        isTextTravelComplete = false;
+        isExitEffectComplete = false;
         exitTile.ShowBaseVisual();
 
         Vector2 hudTargetPosition = GetHudTargetPosition();
@@ -177,8 +186,11 @@ public class ExitConditionIntroController : MonoBehaviour
                 Mathf.Max(0.01f, introTextTravelDuration))
                 .SetEase(Ease.InQuad));
         introSequence.Join(introCanvasGroup.DOFade(0f, Mathf.Max(0.01f, introTextTravelDuration)));
-        introSequence.AppendInterval(Mathf.Max(0.01f, lightTravelDuration - introTextTravelDuration + 0.08f));
-        introSequence.OnComplete(CompletePresentation);
+        introSequence.OnComplete(() =>
+        {
+            isTextTravelComplete = true;
+            TryCompletePresentation();
+        });
     }
 
     private void StartTravelLight()
@@ -226,13 +238,14 @@ public class ExitConditionIntroController : MonoBehaviour
 
         exitTile.RevealConditionVisual();
         exitTile.transform.DOKill();
-        exitTile.transform.DOShakePosition(
+        Sequence exitEffectSequence = DOTween.Sequence();
+        exitEffectSequence.SetUpdate(true);
+        exitEffectSequence.SetTarget(this);
+        exitEffectSequence.Append(exitTile.transform.DOShakePosition(
                 Mathf.Max(0.01f, tileShakeDuration),
                 new Vector3(Mathf.Max(0f, tileShakeStrength), 0f, 0f),
                 12,
-                90f)
-            .SetUpdate(true)
-            .SetTarget(this);
+                90f));
 
         impactEffectInstance = CreateEffectInstance(
             impactEffectPrefab,
@@ -240,21 +253,25 @@ public class ExitConditionIntroController : MonoBehaviour
             "ExitConditionImpact",
             exitTile.transform.position,
             impactEffectScale);
-        if (impactEffectInstance == null)
-            return;
+        if (impactEffectInstance != null)
+        {
+            impactEffectInstance.transform.localScale = Vector3.zero;
+            exitEffectSequence.Join(impactEffectInstance.transform.DOScale(
+                    Vector3.one * Mathf.Max(0.01f, impactEffectScale * impactScale),
+                    Mathf.Max(0.01f, impactDuration))
+                .SetEase(Ease.OutBack)
+                .OnComplete(() =>
+                {
+                    DestroyEffectInstance(impactEffectInstance);
+                    impactEffectInstance = null;
+                }));
+        }
 
-        impactEffectInstance.transform.localScale = Vector3.zero;
-        impactEffectInstance.transform.DOScale(
-                Vector3.one * Mathf.Max(0.01f, impactEffectScale * impactScale),
-                Mathf.Max(0.01f, impactDuration))
-            .SetEase(Ease.OutBack)
-            .SetUpdate(true)
-            .SetTarget(this)
-            .OnComplete(() =>
-            {
-                DestroyEffectInstance(impactEffectInstance);
-                impactEffectInstance = null;
-            });
+        exitEffectSequence.OnComplete(() =>
+        {
+            isExitEffectComplete = true;
+            TryCompletePresentation();
+        });
     }
 
     private GameObject CreateEffectInstance(
@@ -342,6 +359,12 @@ public class ExitConditionIntroController : MonoBehaviour
         Color textColor = hudTextDefaultColor;
         textColor.a = isVisible ? hudTextDefaultColor.a : 0f;
         hudText.color = textColor;
+    }
+
+    private void TryCompletePresentation()
+    {
+        if (isTextTravelComplete && isExitEffectComplete)
+            CompletePresentation();
     }
 
     private void CompletePresentation()

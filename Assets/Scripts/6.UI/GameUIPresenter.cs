@@ -188,6 +188,12 @@ public class GameUIPresenter : MonoBehaviour
             view.HideSwipeTutorial();
     }
 
+    public void SetExitConditionIntroPending(bool isPending)
+    {
+        if (view != null)
+            view.SetExitConditionIntroPending(isPending);
+    }
+
     public bool PlayExitConditionIntro(ExitCondition exitCondition, ExitTile exitTile, Action completed)
     {
         return view != null && view.PlayExitConditionIntro(exitCondition, exitTile, completed);

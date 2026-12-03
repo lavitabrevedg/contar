@@ -141,7 +141,7 @@ public class StageSelectPresenter : MonoBehaviour
         PlayStage(stageIndex);
     }
 
-    private void Refresh()
+    public void Refresh()
     {
         ResolveReferences();
         if (view == null)
@@ -228,6 +228,10 @@ public class StageSelectPresenter : MonoBehaviour
         if (stageCatalog == null || stageIndex < 0 || stageIndex >= stageCatalog.StageCount)
             return false;
 
+#if UNITY_EDITOR
+        if (StageProgressService.UnlockAllStagesForTesting)
+            return true;
+#endif
         int highestClearedStageIndex = progressService == null ? -1 : progressService.HighestClearedStageIndex;
         return stageIndex <= highestClearedStageIndex + 1;
     }

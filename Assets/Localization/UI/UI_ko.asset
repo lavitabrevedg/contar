@@ -102,8 +102,9 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 3000000000000003
-    m_Localized: "\uCD9C\uAD6C \uC870\uAC74\n\uCD9C\uAD6C\uC5D0 \uB3C4\uCC29\uD588\uC744 \uB54C \uB0A8\uC740
-      \uC774\uB3D9 \uD69F\uC218\uAC00 \uCD9C\uAD6C \uC870\uAC74\uACFC \uC77C\uCE58\uD574\uC57C \uD074\uB9AC\uC5B4\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
+    m_Localized: "\uCD9C\uAD6C \uC870\uAC74\n\uCD9C\uAD6C\uC5D0 \uB3C4\uCC29\uD588\uC744
+      \uB54C \uB0A8\uC740 \uC774\uB3D9 \uD69F\uC218\uAC00 \uCD9C\uAD6C \uC870\uAC74\uACFC
+      \uC77C\uCE58\uD574\uC57C \uD074\uB9AC\uC5B4\uD560 \uC218 \uC788\uC2B5\uB2C8\uB2E4."
     m_Metadata:
       m_Items: []
   - m_Id: 3000000000000005
@@ -119,6 +120,77 @@ MonoBehaviour:
       m_Items: []
   - m_Id: 7000000000000000001
     m_Localized: "\uAC1C\uC778\uC815\uBCF4\uCC98\uB9AC\uBC29\uCE68"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36340810143563776
+    m_Localized: "\uC6DC\uD640\uC744 \uBC1F\uC73C\uBA74 \uC5F0\uACB0\uB41C \uC6DC\uD640\uB85C
+      \uC774\uB3D9\uD569\uB2C8\uB2E4."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36340810206478336
+    m_Localized: "\uC7A0\uAE34 \uCD9C\uAD6C\uC5D0 \uC5F4\uC1E0\uAC00 \uB2FF\uC73C\uBA74
+      \uC7A0\uAE08\uC774 \uD480\uB9BD\uB2C8\uB2E4. \uC5F4\uB9B0 \uCD9C\uAD6C\uB97C
+      \uB2E4\uC2DC \uBC1F\uC73C\uC138\uC694."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000100
+    m_Localized: "경로 힌트"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000101
+    m_Localized: "광고를 보면 전체 경로를 먼저 보여줘요.\n그다음에는 한 행동씩 안내해요."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000102
+    m_Localized: "여기서는 출구에 도달할 수 없어요.\n처음부터 다시 풀어볼까요?"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000103
+    m_Localized: "광고 시청을 완료하면 힌트가 열려요."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000104
+    m_Localized: "확인"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000105
+    m_Localized: "밀기"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000106
+    m_Localized: "이동"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000107
+    m_Localized: "웜홀 진입"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000108
+    m_Localized: "이동 (열쇠 전달)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000109
+    m_Localized: "오른쪽"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000110
+    m_Localized: "왼쪽"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000111
+    m_Localized: "위"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000112
+    m_Localized: "아래"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000113
+    m_Localized: "경로 {0}/{1}  /  {2} {3}\n힌트 버튼을 눌러 건너뛰기"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000114
+    m_Localized: "다음 {0}/{1}  /  {2} {3}"
     m_Metadata:
       m_Items: []
   references:

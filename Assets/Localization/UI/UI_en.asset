@@ -142,6 +142,75 @@ MonoBehaviour:
     m_Localized: Privacy Policy
     m_Metadata:
       m_Items: []
+  - m_Id: 36340810143563776
+    m_Localized: Step onto a wormhole to travel to its partner.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 36340810206478336
+    m_Localized: Guide the key onto the locked exit to open it. Then step onto the
+      open exit again.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000100
+    m_Localized: "Route hint"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000101
+    m_Localized: "Watch an ad to preview the route,\nthen follow one step at a time."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000102
+    m_Localized: "There's no route to the exit from here.\nRestart this stage?"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000103
+    m_Localized: "Finish watching the ad to unlock this hint."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000104
+    m_Localized: "OK"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000105
+    m_Localized: "push"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000106
+    m_Localized: "move"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000107
+    m_Localized: "enter wormhole"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000108
+    m_Localized: "move (deliver key)"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000109
+    m_Localized: "Right"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000110
+    m_Localized: "Left"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000111
+    m_Localized: "Up"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000112
+    m_Localized: "Down"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000113
+    m_Localized: "Preview {0}/{1}  /  {2} / {3}\nTap the hint button to skip"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7000000000000000114
+    m_Localized: "Next {0}/{1}  /  {2} / {3}"
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

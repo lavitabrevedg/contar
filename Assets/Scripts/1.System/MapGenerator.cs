@@ -6,7 +6,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
 
-public class MapGenerator : MonoBehaviour
+public partial class MapGenerator : MonoBehaviour
 {
     [Header("Map Settings")]
     public MapData mapData;
@@ -19,6 +19,8 @@ public class MapGenerator : MonoBehaviour
     [SerializeField] private GameObject movePrefab;
     [SerializeField] private GameObject numberObstaclePrefab;
     [SerializeField] private GameObject wallPrefab;
+    [SerializeField] private GameObject womholePrefab;
+    [SerializeField] private KeyFollower keyPrefab;
     [FormerlySerializedAs("PlayerPrefab")]
     [SerializeField] private GameObject playerPrefab;
 
@@ -42,20 +44,22 @@ public class MapGenerator : MonoBehaviour
     [SerializeField] private float tileRevealDuration = 0.18f;
     [SerializeField] private float playerRevealDuration = 0.18f;
     [SerializeField] private float totalRevealDuration = 0.8f;
+    [SerializeField, Min(0.01f)] private float restartRevealDuration = 0.2f;
     [SerializeField] private Ease tileRevealEase = Ease.OutBack;
 
     private BaseTile[,] grid;
-    private Coroutine hintRouteCoroutine;
-    private readonly List<GameObject> activeHintEffects = new List<GameObject>();
+    private PuzzleMechanicLayout mechanicLayout;
+    private PuzzleKeyState keyState;
+    private KeyFollower keyFollower;
     private readonly Dictionary<Transform, Vector3> initialRevealScales = new Dictionary<Transform, Vector3>();
     private Transform generatedPlayerTransform;
     private Sequence initialRevealSequence;
     private AudioService audioService;
 
-    public bool HasActiveHintRoute => hintRouteCoroutine != null || activeHintEffects.Count > 0;
 
     private void OnDisable()
     {
+        StopHintRoute();
         StopInitialReveal(true);
     }
 
@@ -83,6 +87,19 @@ public class MapGenerator : MonoBehaviour
             return;
         }
 
+        if (!PuzzleMechanics.TryGetLayout(mapData, out mechanicLayout, out string layoutError))
+        {
+            Debug.LogError($"[MapGenerator] {layoutError}", mapData);
+            return;
+        }
+
+        if ((mechanicLayout.FirstWomhole.HasValue && womholePrefab == null)
+            || (mechanicLayout.KeySpawn.HasValue && (keyPrefab == null || exitPrefab == null)))
+        {
+            Debug.LogError("[MapGenerator] Puzzle mechanic prefabs are missing.", this);
+            return;
+        }
+
         grid = new BaseTile[mapData.width, mapData.height];
 
         for (int y = 0; y < mapData.height; y++)
@@ -96,12 +113,19 @@ public class MapGenerator : MonoBehaviour
             }
         }
 
+        keyState = mechanicLayout.CreateInitialKey();
+        if (keyState.Phase == PuzzleKeyPhase.Waiting)
+        {
+            Vector2Int keyPosition = keyState.Position;
+            keyFollower = Instantiate(keyPrefab, GridToWorld(keyPosition.x, keyPosition.y), Quaternion.identity, transform);
+        }
+
         // 맵 생성 후 카메라와 배경을 맵 크기에 맞춰 조정
         if (cameraFitter != null)
             cameraFitter.Fit();
     }
 
-    public void PlayInitialReveal(Action completed)
+    public void PlayInitialReveal(Action completed, bool isRestart = false)
     {
         StopInitialReveal(true);
 
@@ -120,12 +144,37 @@ public class MapGenerator : MonoBehaviour
 
         PlayMapRevealSound();
 
+        float startScale = isRestart ? 0.9f : 0f;
         for (int tileIndex = 0; tileIndex < tileTransforms.Count; tileIndex++)
-            HideRevealTarget(tileTransforms[tileIndex]);
+            PrepareRevealTarget(tileTransforms[tileIndex], startScale);
 
         if (generatedPlayerTransform != null)
-            HideRevealTarget(generatedPlayerTransform);
+            PrepareRevealTarget(generatedPlayerTransform, startScale);
 
+        initialRevealSequence = DOTween.Sequence();
+        initialRevealSequence.SetUpdate(true);
+        initialRevealSequence.SetTarget(transform);
+        if (isRestart)
+            initialRevealSequence.Append(DOVirtual.Float(startScale, 1f, Mathf.Max(0.01f, restartRevealDuration), SetRevealScale).SetEase(Ease.OutCubic));
+        else
+            AppendStaggeredReveal(tileTransforms);
+
+        initialRevealSequence.OnComplete(() =>
+        {
+            initialRevealSequence = null;
+            initialRevealScales.Clear();
+            completed?.Invoke();
+        });
+    }
+
+    private void SetRevealScale(float factor)
+    {
+        foreach (KeyValuePair<Transform, Vector3> target in initialRevealScales)
+            target.Key.localScale = target.Value * factor;
+    }
+
+    private void AppendStaggeredReveal(List<Transform> tileTransforms)
+    {
         float safeTileDuration = Mathf.Max(0.01f, tileRevealDuration);
         float safePlayerDuration = Mathf.Max(0.01f, playerRevealDuration);
         float safeTotalDuration = Mathf.Max(safeTileDuration + safePlayerDuration, totalRevealDuration);
@@ -133,10 +182,6 @@ public class MapGenerator : MonoBehaviour
         float tileInterval = tileTransforms.Count <= 1
             ? 0f
             : tileStartWindow / (tileTransforms.Count - 1);
-
-        initialRevealSequence = DOTween.Sequence();
-        initialRevealSequence.SetUpdate(true);
-        initialRevealSequence.SetTarget(transform);
 
         for (int tileIndex = 0; tileIndex < tileTransforms.Count; tileIndex++)
         {
@@ -159,13 +204,6 @@ public class MapGenerator : MonoBehaviour
         {
             initialRevealSequence.AppendInterval(safePlayerDuration);
         }
-
-        initialRevealSequence.OnComplete(() =>
-        {
-            initialRevealSequence = null;
-            initialRevealScales.Clear();
-            completed?.Invoke();
-        });
     }
 
     public void StopInitialReveal(bool restoreScale)
@@ -193,10 +231,14 @@ public class MapGenerator : MonoBehaviour
         StopInitialReveal(true);
         StopHintRoute();
         generatedPlayerTransform = null;
+        mechanicLayout = default;
+        keyState = default;
+        keyFollower = null;
 
         for (int i = transform.childCount - 1; i >= 0; i--)
         {
             Transform childTransform = transform.GetChild(i);
+            childTransform.gameObject.SetActive(false);
             childTransform.DOKill();
 
             BaseTile[] childTiles = childTransform.GetComponentsInChildren<BaseTile>(true);
@@ -220,6 +262,69 @@ public class MapGenerator : MonoBehaviour
     public Vector3 GridToWorld(int x, int y)
     {
         return new Vector3(x * tileSize , y * tileSize , 0f);
+    }
+
+    public Vector2Int ResolveWomhole(Vector2Int entry)
+    {
+        Vector2Int destination = mechanicLayout.ResolveWomhole(entry);
+        if (destination != entry)
+        {
+            if (GetTile(entry.x, entry.y) is WomholeTile entryTile)
+                entryTile.PlayTravelFeedback();
+
+            if (GetTile(destination.x, destination.y) is WomholeTile destinationTile)
+                destinationTile.PlayTravelFeedback(true);
+        }
+
+        return destination;
+    }
+
+    public void PlayWomholeTravel(PlayerController player, Vector2Int previousPlayerPosition,
+        Vector2Int destination, Action completed)
+    {
+        if (keyState.Phase == PuzzleKeyPhase.Following && keyFollower != null)
+            keyFollower.PlayWomholeDeparture();
+
+        player.AnimateWomholeTo(destination, GridToWorld(destination.x, destination.y),
+            () => TryMoveKey(previousPlayerPosition, destination, true, null), completed);
+    }
+
+    public bool TryMoveKey(Vector2Int previousPlayerPosition, Vector2Int playerPosition, bool usedWomhole,
+        Action deliveryCompleted)
+    {
+        PuzzleKeyState nextKeyState = mechanicLayout.MoveKey(keyState, previousPlayerPosition, playerPosition, usedWomhole);
+        if (nextKeyState.Equals(keyState))
+            return false;
+
+        bool positionChanged = nextKeyState.Position != keyState.Position;
+        keyState = nextKeyState;
+        if (!positionChanged && !usedWomhole)
+            return false;
+
+        Vector2Int keyPosition = nextKeyState.Position;
+        Vector3 keyTarget = GridToWorld(keyPosition.x, keyPosition.y);
+        if (nextKeyState.Phase != PuzzleKeyPhase.Delivered)
+        {
+            keyFollower.MoveTo(keyTarget, usedWomhole);
+            return false;
+        }
+
+        KeyFollower deliveringKey = keyFollower;
+        ExitTile keyExit = GetTile(keyPosition.x, keyPosition.y) as ExitTile;
+        deliveringKey.MoveTo(keyTarget, false, () => deliveringKey.PlayDelivery(() =>
+        {
+            deliveringKey.gameObject.SetActive(false);
+            if (keyExit != null)
+            {
+                keyExit.UnlockWithKey(deliveryCompleted);
+                ResolveAudioService()?.PlayKeyExitUnlock();
+            }
+            else
+            {
+                deliveryCompleted?.Invoke();
+            }
+        }));
+        return true;
     }
 
     public Vector2Int WorldToGrid(Vector3 worldPos)
@@ -376,89 +481,13 @@ public class MapGenerator : MonoBehaviour
             consumedMoveTiles,
             currentObstacles,
             out puzzleSnapshot,
-            out errorMessage);
+            out errorMessage,
+            keyState);
 
         if (!created)
             Debug.LogWarning($"[MapGenerator] Could not create hint snapshot: {errorMessage}");
 
         return created;
-    }
-
-    public void PlayHintRoute(IReadOnlyList<PuzzleRouteStep> route)
-    {
-        StopHintRoute();
-        if (route == null || route.Count == 0)
-            return;
-
-        hintRouteCoroutine = StartCoroutine(PlayHintRouteCoroutine(route));
-    }
-
-    public void StopHintRoute()
-    {
-        if (hintRouteCoroutine != null)
-        {
-            StopCoroutine(hintRouteCoroutine);
-            hintRouteCoroutine = null;
-        }
-
-        for (int effectIndex = 0; effectIndex < activeHintEffects.Count; effectIndex++)
-        {
-            GameObject hintEffect = activeHintEffects[effectIndex];
-            if (hintEffect != null)
-                DestroyTileObject(hintEffect);
-        }
-
-        activeHintEffects.Clear();
-    }
-
-    private IEnumerator PlayHintRouteCoroutine(IReadOnlyList<PuzzleRouteStep> route)
-    {
-        WaitForSecondsRealtime stepWait = new WaitForSecondsRealtime(Mathf.Max(0.05f, hintStepInterval));
-
-        for (int stepIndex = 0; stepIndex < route.Count; stepIndex++)
-        {
-            Vector2Int highlightPosition = route[stepIndex].HighlightPosition;
-            BaseTile tile = GetTile(highlightPosition.x, highlightPosition.y);
-            if (tile == null)
-                continue;
-
-            Vector2Int hintDirection = GetHintDirection(route[stepIndex]);
-            PlayHintEffect(tile.transform.position, hintDirection);
-            yield return stepWait;
-        }
-
-        hintRouteCoroutine = null;
-    }
-
-    private static Vector2Int GetHintDirection(PuzzleRouteStep routeStep)
-    {
-        Vector2Int hintDirection = routeStep.Direction;
-        if (hintDirection == Vector2Int.right
-            || hintDirection == Vector2Int.left
-            || hintDirection == Vector2Int.up
-            || hintDirection == Vector2Int.down)
-        {
-            return hintDirection;
-        }
-
-        return Vector2Int.right;
-    }
-
-    private void PlayHintEffect(Vector3 worldPosition, Vector2Int hintDirection)
-    {
-        if (hintEffectPrefab == null)
-            return;
-
-        float directionAngle = Mathf.Atan2(hintDirection.y, hintDirection.x) * Mathf.Rad2Deg;
-        Quaternion effectRotation = Quaternion.Euler(0f, 0f, directionAngle);
-        GameObject hintEffect = Instantiate(hintEffectPrefab, worldPosition, effectRotation);
-        hintEffect.transform.localScale = Vector3.one * Mathf.Max(0.01f, hintEffectScale);
-
-        ParticleSystemRenderer[] particleRenderers = hintEffect.GetComponentsInChildren<ParticleSystemRenderer>(true);
-        for (int rendererIndex = 0; rendererIndex < particleRenderers.Length; rendererIndex++)
-            particleRenderers[rendererIndex].sortingOrder = hintEffectSortingOrder;
-
-        activeHintEffects.Add(hintEffect);
     }
 
     private void PlayObstacleBreakEffect(BaseTile obstacleTile, Action completed = null)
@@ -575,6 +604,7 @@ public class MapGenerator : MonoBehaviour
             case TileType.Move: return movePrefab;
             case TileType.NumberObstacle: return numberObstaclePrefab;
             case TileType.Wall: return wallPrefab;
+            case TileType.Womhole: return womholePrefab;
             default: return null;
         }
     }
@@ -608,17 +638,20 @@ public class MapGenerator : MonoBehaviour
             }
         }
 
+        if (keyFollower != null)
+            tileTransforms.Add(keyFollower.transform);
+
         return tileTransforms;
     }
 
-    private void HideRevealTarget(Transform target)
+    private void PrepareRevealTarget(Transform target, float startScale)
     {
         if (target == null)
             return;
 
         target.DOKill();
         initialRevealScales[target] = target.localScale;
-        target.localScale = Vector3.zero;
+        target.localScale *= startScale;
     }
 
     private void PlayMapRevealSound()

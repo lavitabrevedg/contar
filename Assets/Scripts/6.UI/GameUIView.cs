@@ -22,15 +22,8 @@ public class GameUIView : MonoBehaviour
     private const string TutorialNegativeMoveKey = "Tutorial.NegativeMoveTile";
     private const string TutorialExitConditionKey = "Tutorial.ExitCondition";
     private const string TutorialNumberObstacleKey = "Tutorial.NumberObstacle";
-    private const string TutorialSwipeKey = "Tutorial.Swipe";
-    private const float TutorialSafeMargin = 24f;
-    private const float TutorialPointerGap = 12f;
-    private const float TutorialFocusSize = 170f;
-    private const float SwipeTutorialHandSize = 260f;
-    private const float SwipeTutorialTravelDistance = 600f;
-    private const float SwipeTutorialDragDuration = 0.75f;
-    private static readonly Vector2 TutorialPanelSize = new Vector2(600f, 266f);
-
+    private const string TutorialWomholeKey = "Tutorial.Womhole";
+    private const string TutorialKeyExitKey = "Tutorial.KeyExit";
     [SerializeField] private TMP_Text moveCountText;
     [SerializeField] private TMP_Text stageText;
     [SerializeField] private TMP_Text exitConditionText;
@@ -46,18 +39,16 @@ public class GameUIView : MonoBehaviour
     [SerializeField] private HintButtonParticleEffect hintButtonParticleEffect;
     [SerializeField] private GameObject hintDialog;
     [SerializeField] private TMP_Text hintDialogTitle;
+    [SerializeField] private LocalizeStringEvent hintBodyLocalizer;
+    [SerializeField] private LocalizeStringEvent hintConfirmLocalizer;
+    [SerializeField] private GameObject hintAdIcon;
+    private bool hintOffersRestart;
     [SerializeField] private Button hintConfirmButton;
     [SerializeField] private Button hintCancelButton;
     [SerializeField] private TMP_Text hintCancelButtonText;
-    [SerializeField] private GameObject tutorialDialog;
-    [SerializeField] private TMP_Text tutorialMessageText;
-    [SerializeField] private Button tutorialAdvanceButton;
-    [SerializeField] private RectTransform tutorialPanelRect;
-    [SerializeField] private Image tutorialPanelImage;
-    [SerializeField] private TutorialSpotlightGraphic tutorialSpotlight;
-    [SerializeField] private GameObject swipeTutorial;
-    [SerializeField] private Image swipeTutorialHandImage;
-    [SerializeField] private TMP_Text swipeTutorialText;
+    [SerializeField] private RectTransform tutorialRoot;
+    [SerializeField] private TutorialDialogView tutorialDialogPrefab;
+    [SerializeField] private SwipeTutorialView swipeTutorialPrefab;
     [SerializeField] private GameObject resultInputBlocker;
     [SerializeField] private float panelTweenDuration = 0.18f;
     [SerializeField] private Ease panelEase = Ease.OutBack;
@@ -68,9 +59,6 @@ public class GameUIView : MonoBehaviour
     private TMP_Text lobbyButtonText;
     private LocalizeStringEvent hintDialogTitleLocalizer;
     private LocalizeStringEvent hintCancelButtonTextLocalizer;
-    private RectTransform tutorialDialogRect;
-    private Canvas tutorialCanvas;
-    private Camera tutorialWorldCamera;
     private Vector2 hintCancelButtonDefaultAnchoredPosition;
     private float clearStageDefaultFontSize;
     private TMP_FontAsset clearStageDefaultFont;
@@ -78,20 +66,15 @@ public class GameUIView : MonoBehaviour
     private bool isNextStageAvailable;
     private bool isShowingClearResult;
     private bool isDismissingResult;
-    private Transform tutorialTargetTransform;
-    private Sequence swipeTutorialSequence;
+    private bool isExitConditionIntroPending;
+    private TutorialDialogView tutorialDialog;
+    private SwipeTutorialView swipeTutorial;
     private readonly object[] clearStageArguments = new object[1];
     private readonly object[] movesLeftArguments = new object[1];
     private readonly LocalizedString exitConditionLocalizedString = new LocalizedString(UiStringTableName, ExitConditionOddKey);
     private readonly LocalizedString clearStageLocalizedString = new LocalizedString(UiStringTableName, ClearStageKey);
     private readonly LocalizedString failureStageLocalizedString = new LocalizedString(UiStringTableName, FailureStageKey);
     private readonly LocalizedString movesLeftLocalizedString = new LocalizedString(UiStringTableName, MovesLeftKey);
-    private readonly LocalizedString tutorialMessageLocalizedString = new LocalizedString(
-        UiStringTableName,
-        TutorialPositiveMoveKey);
-    private readonly LocalizedString swipeTutorialLocalizedString = new LocalizedString(
-        UiStringTableName,
-        TutorialSwipeKey);
 
     public event Action RestartClicked;
     public event Action NextClicked;
@@ -106,15 +89,12 @@ public class GameUIView : MonoBehaviour
         DisablePrimaryActionLocalizer();
         CacheHintDialogLocalizers();
         CacheHintCancelButtonPosition();
-        CacheTutorialLayoutReferences();
         CacheButtonLabels();
         CacheClearStageDefaults();
         exitConditionLocalizedString.StringChanged += UpdateExitConditionText;
         clearStageLocalizedString.StringChanged += UpdateClearStageText;
         failureStageLocalizedString.StringChanged += UpdateFailureStageText;
         movesLeftLocalizedString.StringChanged += UpdateMovesLeftText;
-        tutorialMessageLocalizedString.StringChanged += UpdateTutorialMessageText;
-        swipeTutorialLocalizedString.StringChanged += UpdateSwipeTutorialText;
     }
 
     private void OnDestroy()
@@ -123,15 +103,6 @@ public class GameUIView : MonoBehaviour
         clearStageLocalizedString.StringChanged -= UpdateClearStageText;
         failureStageLocalizedString.StringChanged -= UpdateFailureStageText;
         movesLeftLocalizedString.StringChanged -= UpdateMovesLeftText;
-        tutorialMessageLocalizedString.StringChanged -= UpdateTutorialMessageText;
-        swipeTutorialLocalizedString.StringChanged -= UpdateSwipeTutorialText;
-        KillSwipeTutorialSequence();
-    }
-
-    private void LateUpdate()
-    {
-        if (tutorialDialog != null && tutorialDialog.activeSelf && tutorialTargetTransform != null)
-            UpdateTutorialLayout();
     }
 
     private void OnEnable()
@@ -155,9 +126,6 @@ public class GameUIView : MonoBehaviour
 
         if (hintCancelButton != null)
             hintCancelButton.onClick.AddListener(NotifyHintCanceled);
-
-        if (tutorialAdvanceButton != null)
-            tutorialAdvanceButton.onClick.AddListener(NotifyTutorialAdvanced);
     }
 
     private void OnDisable()
@@ -180,12 +148,10 @@ public class GameUIView : MonoBehaviour
         if (hintCancelButton != null)
             hintCancelButton.onClick.RemoveListener(NotifyHintCanceled);
 
-        if (tutorialAdvanceButton != null)
-            tutorialAdvanceButton.onClick.RemoveListener(NotifyTutorialAdvanced);
-
         HideHintDialog();
         HideTutorialDialog();
         HideSwipeTutorial();
+        SetExitConditionIntroPending(false);
         KillResultPanelTweens();
     }
 
@@ -210,13 +176,27 @@ public class GameUIView : MonoBehaviour
         if (exitConditionText == null)
             return;
 
-        bool hasExitCondition = exitCondition != ExitCondition.Free;
+        bool hasExitCondition = PuzzleMechanics.IsParityExit(exitCondition);
+        exitConditionText.enabled = !isExitConditionIntroPending;
         exitConditionText.gameObject.SetActive(hasExitCondition);
         if (!hasExitCondition)
             return;
 
         exitConditionLocalizedString.SetReference(UiStringTableName, GetExitConditionKey(exitCondition));
         exitConditionLocalizedString.RefreshString();
+    }
+
+    public void SetExitConditionIntroPending(bool isPending)
+    {
+        if (exitConditionIntroController == null)
+            exitConditionIntroController = GetComponent<ExitConditionIntroController>();
+
+        if (exitConditionIntroController != null)
+            exitConditionIntroController.Stop();
+
+        isExitConditionIntroPending = isPending;
+        if (exitConditionText != null)
+            exitConditionText.enabled = !isPending;
     }
 
     public bool PlayExitConditionIntro(ExitCondition exitCondition, ExitTile exitTile, Action completed)
@@ -265,17 +245,10 @@ public class GameUIView : MonoBehaviour
         if (hintDialog == null)
             return;
 
-        SetHintDialogLocalizersEnabled(true);
-
-        if (hintDialogTitle != null)
-            hintDialogTitle.text = "Watch Ad to Reveal Route";
-
-        if (hintConfirmButton != null)
-            hintConfirmButton.gameObject.SetActive(true);
-
-        if (hintCancelButtonText != null)
-            hintCancelButtonText.text = "Cancel";
-
+        hintOffersRestart = false;
+        SetHintCopy("Hint.Offer", "button.WatchAd", "button.Cancel");
+        hintConfirmButton.gameObject.SetActive(true);
+        hintAdIcon.SetActive(true);
         SetHintCancelButtonCentered(false);
         hintDialog.SetActive(true);
         hintDialog.transform.SetAsLastSibling();
@@ -286,18 +259,12 @@ public class GameUIView : MonoBehaviour
         if (hintDialog == null)
             return;
 
-        SetHintDialogLocalizersEnabled(false);
-
-        if (hintDialogTitle != null)
-            hintDialogTitle.text = GetHintMessageText(message);
-
-        if (hintConfirmButton != null)
-            hintConfirmButton.gameObject.SetActive(false);
-
-        if (hintCancelButtonText != null)
-            hintCancelButtonText.text = IsKoreanLocaleSelected() ? "확인" : "OK";
-
-        SetHintCancelButtonCentered(true);
+        hintOffersRestart = message == "Restart Recommended";
+        SetHintCopy(hintOffersRestart ? "Hint.NoRoute" : "Hint.NoReward", "button.Retry",
+            hintOffersRestart ? "button.Cancel" : "Hint.OK");
+        hintAdIcon.SetActive(false);
+        hintConfirmButton.gameObject.SetActive(hintOffersRestart);
+        SetHintCancelButtonCentered(!hintOffersRestart);
         hintDialog.SetActive(true);
         hintDialog.transform.SetAsLastSibling();
     }
@@ -310,94 +277,62 @@ public class GameUIView : MonoBehaviour
 
     public bool ShowTutorialStep(TutorialMessage tutorialMessage, Transform targetTransform)
     {
-        if (tutorialDialog == null
-            || tutorialMessageText == null
-            || tutorialAdvanceButton == null
-            || tutorialPanelRect == null
-            || tutorialPanelImage == null
-            || tutorialSpotlight == null
-            || targetTransform == null)
-        {
+        if (tutorialRoot == null || tutorialDialogPrefab == null || targetTransform == null)
             return false;
+
+        tutorialRoot.SetAsLastSibling();
+        if (tutorialDialog == null)
+        {
+            tutorialDialog = Instantiate(tutorialDialogPrefab, tutorialRoot);
+            tutorialDialog.name = tutorialDialogPrefab.name;
+            tutorialDialog.Advanced += NotifyTutorialAdvanced;
         }
 
-        tutorialTargetTransform = targetTransform;
-        tutorialMessageLocalizedString.SetReference(UiStringTableName, GetTutorialMessageKey(tutorialMessage));
-        tutorialMessageLocalizedString.RefreshString();
-
-        tutorialDialog.SetActive(true);
-        tutorialDialog.transform.SetAsLastSibling();
-        if (UpdateTutorialLayout())
+        if (tutorialDialog.Show(GetTutorialMessageKey(tutorialMessage), targetTransform))
             return true;
 
-        tutorialTargetTransform = null;
-        tutorialDialog.SetActive(false);
+        HideTutorialDialog();
         return false;
     }
 
     public void HideTutorialDialog()
     {
-        tutorialTargetTransform = null;
-        if (tutorialSpotlight != null)
-            tutorialSpotlight.ClearFocus();
+        if (tutorialDialog == null)
+            return;
 
-        if (tutorialDialog != null)
-            tutorialDialog.SetActive(false);
+        tutorialDialog.Advanced -= NotifyTutorialAdvanced;
+        tutorialDialog.gameObject.SetActive(false);
+        Destroy(tutorialDialog.gameObject);
+        tutorialDialog = null;
     }
 
     public bool ShowSwipeTutorial(Vector2Int swipeDirection)
     {
-        if (swipeTutorial == null
-            || swipeTutorialHandImage == null
-            || swipeTutorialText == null
-            || swipeDirection == Vector2Int.zero)
-        {
+        if (tutorialRoot == null || swipeTutorialPrefab == null || swipeDirection == Vector2Int.zero)
             return false;
+
+        tutorialRoot.SetAsLastSibling();
+        if (swipeTutorial == null)
+        {
+            swipeTutorial = Instantiate(swipeTutorialPrefab, tutorialRoot);
+            swipeTutorial.name = swipeTutorialPrefab.name;
         }
 
-        RectTransform swipeTutorialRect = swipeTutorial.transform as RectTransform;
-        if (swipeTutorialRect == null)
-            return false;
+        if (swipeTutorial.Show(swipeDirection))
+            return true;
 
-        Vector2 direction = new Vector2(swipeDirection.x, swipeDirection.y).normalized;
-        Vector2 gestureCenter = new Vector2(0f, 80f);
-        float halfTravelDistance = SwipeTutorialTravelDistance * 0.5f;
-        Vector2 startLocalPosition = gestureCenter - direction * halfTravelDistance;
-        Vector2 targetLocalPosition = gestureCenter + direction * halfTravelDistance;
-        Vector2 pressOffset = new Vector2(0f, -10f);
-        RectTransform handRect = swipeTutorialHandImage.rectTransform;
-        KillSwipeTutorialSequence();
-        swipeTutorial.SetActive(true);
-        swipeTutorial.transform.SetAsLastSibling();
-        handRect.sizeDelta = Vector2.one * SwipeTutorialHandSize;
-        handRect.anchoredPosition = startLocalPosition;
-        handRect.localScale = Vector3.one;
-        Color handColor = swipeTutorialHandImage.color;
-        handColor.a = 0f;
-        swipeTutorialHandImage.color = handColor;
-        swipeTutorialLocalizedString.RefreshString();
-
-        swipeTutorialSequence = DOTween.Sequence();
-        swipeTutorialSequence.Append(swipeTutorialHandImage.DOFade(1f, 0.15f));
-        swipeTutorialSequence.Append(handRect.DOScale(0.88f, 0.12f).SetEase(Ease.OutQuad));
-        swipeTutorialSequence.Join(handRect.DOAnchorPos(startLocalPosition + pressOffset, 0.12f));
-        swipeTutorialSequence.Append(
-            handRect.DOAnchorPos(targetLocalPosition + pressOffset, SwipeTutorialDragDuration)
-                .SetEase(Ease.InOutSine));
-        swipeTutorialSequence.Append(handRect.DOScale(1f, 0.12f).SetEase(Ease.OutBack));
-        swipeTutorialSequence.Join(handRect.DOAnchorPos(targetLocalPosition, 0.12f));
-        swipeTutorialSequence.Append(swipeTutorialHandImage.DOFade(0f, 0.18f));
-        swipeTutorialSequence.AppendInterval(0.35f);
-        swipeTutorialSequence.SetLoops(-1, LoopType.Restart);
-        swipeTutorialSequence.SetUpdate(true);
-        return true;
+        HideSwipeTutorial();
+        return false;
     }
 
     public void HideSwipeTutorial()
     {
-        KillSwipeTutorialSequence();
-        if (swipeTutorial != null)
-            swipeTutorial.SetActive(false);
+        if (swipeTutorial == null)
+            return;
+
+        swipeTutorial.gameObject.SetActive(false);
+        Destroy(swipeTutorial.gameObject);
+        swipeTutorial = null;
     }
 
     private void CacheHintDialogLocalizers()
@@ -442,29 +377,12 @@ public class GameUIView : MonoBehaviour
         cancelButtonRectTransform.anchoredPosition = targetPosition;
     }
 
-    private void SetHintDialogLocalizersEnabled(bool isEnabled)
+    private void SetHintCopy(string bodyKey, string confirmKey, string cancelKey)
     {
-        if (hintDialogTitleLocalizer != null)
-            hintDialogTitleLocalizer.enabled = isEnabled;
-
-        if (hintCancelButtonTextLocalizer != null)
-            hintCancelButtonTextLocalizer.enabled = isEnabled;
-    }
-
-    private static string GetHintMessageText(string message)
-    {
-        if (!IsKoreanLocaleSelected())
-            return message;
-
-        switch (message)
-        {
-            case "Ad Not Completed":
-                return "광고 시청이 완료되지 않았습니다.";
-            case "Restart Recommended":
-                return "다시 시작을 권장합니다.";
-            default:
-                return message;
-        }
+        hintDialogTitleLocalizer.StringReference.SetReference(UiStringTableName, "Hint.Title");
+        hintBodyLocalizer.StringReference.SetReference(UiStringTableName, bodyKey);
+        hintConfirmLocalizer.StringReference.SetReference(UiStringTableName, confirmKey);
+        hintCancelButtonTextLocalizer.StringReference.SetReference(UiStringTableName, cancelKey);
     }
 
     private static string GetTutorialMessageKey(TutorialMessage tutorialMessage)
@@ -479,96 +397,13 @@ public class GameUIView : MonoBehaviour
                 return TutorialExitConditionKey;
             case TutorialMessage.NumberObstacle:
                 return TutorialNumberObstacleKey;
+            case TutorialMessage.Womhole:
+                return TutorialWomholeKey;
+            case TutorialMessage.KeyExit:
+                return TutorialKeyExitKey;
             default:
                 return TutorialPositiveMoveKey;
         }
-    }
-
-    private bool UpdateTutorialLayout()
-    {
-        if (tutorialDialogRect == null || tutorialCanvas == null)
-            CacheTutorialLayoutReferences();
-
-        if (tutorialWorldCamera == null)
-            tutorialWorldCamera = Camera.main;
-
-        if (tutorialDialogRect == null || tutorialTargetTransform == null || tutorialWorldCamera == null)
-            return false;
-
-        Camera canvasCamera = tutorialCanvas != null && tutorialCanvas.renderMode != RenderMode.ScreenSpaceOverlay
-            ? tutorialCanvas.worldCamera
-            : null;
-        Vector3 targetScreenPosition = tutorialWorldCamera.WorldToScreenPoint(tutorialTargetTransform.position);
-        if (targetScreenPosition.z < 0f)
-            return false;
-
-        Vector2 targetLocalPosition;
-        bool converted = RectTransformUtility.ScreenPointToLocalPointInRectangle(
-            tutorialDialogRect,
-            targetScreenPosition,
-            canvasCamera,
-            out targetLocalPosition);
-        if (!converted)
-            return false;
-
-        tutorialPanelRect.sizeDelta = TutorialPanelSize;
-        TutorialPanelPlacement panelPlacement = TutorialPanelLayout.Calculate(
-            tutorialDialogRect.rect,
-            targetLocalPosition,
-            TutorialPanelSize,
-            TutorialSafeMargin,
-            TutorialPointerGap);
-        tutorialPanelRect.anchoredPosition = panelPlacement.Position;
-        tutorialPanelImage.rectTransform.localScale = panelPlacement.IsAboveTarget
-            ? Vector3.one
-            : new Vector3(1f, -1f, 1f);
-        UpdateTutorialSpotlight(targetLocalPosition);
-        return true;
-    }
-
-    private void CacheTutorialLayoutReferences()
-    {
-        tutorialDialogRect = tutorialDialog == null
-            ? null
-            : tutorialDialog.transform as RectTransform;
-        tutorialCanvas = tutorialDialog == null
-            ? null
-            : tutorialDialog.GetComponentInParent<Canvas>();
-        tutorialWorldCamera = Camera.main;
-    }
-
-    private void UpdateTutorialSpotlight(Vector2 targetPosition)
-    {
-        float halfFocusSize = TutorialFocusSize * 0.5f;
-        if (tutorialSpotlight == null)
-            return;
-
-        tutorialSpotlight.SetFocus(new Rect(
-            targetPosition.x - halfFocusSize,
-            targetPosition.y - halfFocusSize,
-            TutorialFocusSize,
-            TutorialFocusSize));
-    }
-
-    private void UpdateTutorialMessageText(string localizedText)
-    {
-        if (tutorialMessageText != null)
-            tutorialMessageText.text = localizedText;
-    }
-
-    private void UpdateSwipeTutorialText(string localizedText)
-    {
-        if (swipeTutorialText != null)
-            swipeTutorialText.text = localizedText;
-    }
-
-    private void KillSwipeTutorialSequence()
-    {
-        if (swipeTutorialSequence == null)
-            return;
-
-        swipeTutorialSequence.Kill();
-        swipeTutorialSequence = null;
     }
 
     public void ShowClear()
@@ -829,7 +664,10 @@ public class GameUIView : MonoBehaviour
 
     private void NotifyHintConfirmed()
     {
-        HintConfirmed?.Invoke();
+        if (hintOffersRestart)
+            RestartClicked?.Invoke();
+        else
+            HintConfirmed?.Invoke();
     }
 
     private void NotifyHintCanceled()
@@ -925,5 +763,7 @@ public enum TutorialMessage
     PositiveMoveTile,
     NegativeMoveTile,
     ExitCondition,
-    NumberObstacle
+    NumberObstacle,
+    Womhole,
+    KeyExit
 }

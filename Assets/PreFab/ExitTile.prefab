@@ -110,6 +110,8 @@ MonoBehaviour:
   freeExitSprite: {fileID: 6821353551706889206, guid: c44eea307ef84bb45aa6f16fbf3a00bb, type: 3}
   oddExitSprite: {fileID: -2677216586428626032, guid: b8fe7aa67a3cd5f418f972e9bca17139, type: 3}
   evenExitSprite: {fileID: 6034771511449908483, guid: 11b7710ec79fd9b4cb6331b4f9c01814, type: 3}
+  lockedExitSprite: {fileID: 21300000, guid: 860f646aa76dbd344aac5ea8dd0274ce, type: 3}
+  unlockDuration: 0.3
 --- !u!1 &7019673698266267947
 GameObject:
   m_ObjectHideFlags: 0

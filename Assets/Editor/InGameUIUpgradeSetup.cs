@@ -58,7 +58,10 @@ public static class InGameUIUpgradeSetup
 
     private static void SetupTutorialSpotlight(SerializedObject serializedView)
     {
-        GameObject tutorialDialog = GetRequiredReference<GameObject>(serializedView, "tutorialDialog");
+        TutorialDialogView dialogPrefab = GetRequiredReference<TutorialDialogView>(serializedView, "tutorialDialogPrefab");
+        using PrefabUtility.EditPrefabContentsScope prefabScope =
+            new PrefabUtility.EditPrefabContentsScope(AssetDatabase.GetAssetPath(dialogPrefab));
+        GameObject tutorialDialog = prefabScope.prefabContentsRoot;
         RectTransform tutorialDialogRect = tutorialDialog.transform as RectTransform;
         if (tutorialDialogRect == null)
             throw new InvalidOperationException("TutorialDialog must use RectTransform.");
@@ -99,13 +102,19 @@ public static class InGameUIUpgradeSetup
 
         tutorialSpotlight.color = new Color(0.04f, 0.02f, 0.1f, 0.72f);
         tutorialSpotlight.raycastTarget = false;
-        serializedView.FindProperty("tutorialSpotlight").objectReferenceValue = tutorialSpotlight;
+        SerializedObject dialogView = new SerializedObject(tutorialDialog.GetComponent<TutorialDialogView>());
+        dialogView.FindProperty("spotlight").objectReferenceValue = tutorialSpotlight;
+        dialogView.ApplyModifiedPropertiesWithoutUndo();
         EditorUtility.SetDirty(tutorialSpotlight);
     }
 
     private static void ResizeSwipeHand(SerializedObject serializedView)
     {
-        Image swipeTutorialHandImage = GetRequiredReference<Image>(serializedView, "swipeTutorialHandImage");
+        SwipeTutorialView swipePrefab = GetRequiredReference<SwipeTutorialView>(serializedView, "swipeTutorialPrefab");
+        using PrefabUtility.EditPrefabContentsScope prefabScope =
+            new PrefabUtility.EditPrefabContentsScope(AssetDatabase.GetAssetPath(swipePrefab));
+        SerializedObject swipeView = new SerializedObject(prefabScope.prefabContentsRoot.GetComponent<SwipeTutorialView>());
+        Image swipeTutorialHandImage = GetRequiredReference<Image>(swipeView, "handImage");
         swipeTutorialHandImage.rectTransform.sizeDelta = new Vector2(260f, 260f);
         EditorUtility.SetDirty(swipeTutorialHandImage.rectTransform);
     }

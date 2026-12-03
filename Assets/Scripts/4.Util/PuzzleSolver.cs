@@ -16,16 +16,21 @@ public readonly struct PuzzleObstacleState
 
 public readonly struct PuzzleRouteStep
 {
-    public PuzzleRouteStep(Vector2Int direction, Vector2Int highlightPosition, bool pushesObstacle)
+    public PuzzleRouteStep(Vector2Int direction, Vector2Int highlightPosition, bool pushesObstacle,
+        Vector2Int? warpDestination = null, bool deliversKey = false)
     {
         Direction = direction;
         HighlightPosition = highlightPosition;
         PushesObstacle = pushesObstacle;
+        WarpDestination = warpDestination;
+        DeliversKey = deliversKey;
     }
 
     public Vector2Int Direction { get; }
     public Vector2Int HighlightPosition { get; }
     public bool PushesObstacle { get; }
+    public Vector2Int? WarpDestination { get; }
+    public bool DeliversKey { get; }
 }
 
 public sealed class PuzzleSnapshot
@@ -41,6 +46,8 @@ public sealed class PuzzleSnapshot
     internal int consumedMoveMask;
     internal List<int> obstaclePositions;
     internal List<int> obstacleMoveCosts;
+    internal PuzzleMechanicLayout mechanicLayout;
+    internal PuzzleKeyState keyState;
 }
 
 public sealed class PuzzleSolveResult
@@ -75,6 +82,7 @@ public static class PuzzleSolver
         public int consumedMoveMask;
         public long obstaclePositions;
         public bool canResolveExit;
+        public PuzzleKeyState keyState;
 
         public bool Equals(SolverState otherState)
         {
@@ -82,7 +90,8 @@ public static class PuzzleSolver
                 && remainingMoves == otherState.remainingMoves
                 && consumedMoveMask == otherState.consumedMoveMask
                 && obstaclePositions == otherState.obstaclePositions
-                && canResolveExit == otherState.canResolveExit;
+                && canResolveExit == otherState.canResolveExit
+                && keyState.Equals(otherState.keyState);
         }
 
         public override bool Equals(object otherObject)
@@ -97,6 +106,7 @@ public static class PuzzleSolver
             hashCode = hashCode * 397 ^ consumedMoveMask;
             hashCode = hashCode * 397 ^ obstaclePositions.GetHashCode();
             hashCode = hashCode * 397 ^ canResolveExit.GetHashCode();
+            hashCode = hashCode * 397 ^ keyState.GetHashCode();
             return hashCode;
         }
     }
@@ -139,7 +149,8 @@ public static class PuzzleSolver
         IReadOnlyList<Vector2Int> consumedMoveTiles,
         IReadOnlyList<PuzzleObstacleState> currentObstacles,
         out PuzzleSnapshot puzzleSnapshot,
-        out string errorMessage)
+        out string errorMessage,
+        PuzzleKeyState? currentKeyState = null)
     {
         puzzleSnapshot = null;
         errorMessage = string.Empty;
@@ -175,11 +186,8 @@ public static class PuzzleSolver
             return false;
         }
 
-        if (mapData.rows == null || mapData.rows.Length != mapData.height)
-        {
-            errorMessage = "Map rows do not match the map height.";
+        if (!PuzzleMechanics.TryGetLayout(mapData, out PuzzleMechanicLayout mechanicLayout, out errorMessage))
             return false;
-        }
 
         PuzzleSnapshot createdSnapshot = new PuzzleSnapshot
         {
@@ -193,7 +201,9 @@ public static class PuzzleSolver
             moveBits = new Dictionary<int, int>(),
             consumedMoveMask = 0,
             obstaclePositions = new List<int>(),
-            obstacleMoveCosts = new List<int>()
+            obstacleMoveCosts = new List<int>(),
+            mechanicLayout = mechanicLayout,
+            keyState = currentKeyState ?? mechanicLayout.CreateInitialKey()
         };
 
         List<PuzzleObstacleState> initialObstacles = new List<PuzzleObstacleState>();
@@ -202,12 +212,6 @@ public static class PuzzleSolver
         for (int y = 0; y < mapData.height; y++)
         {
             Wrapper<SerializedTile> row = mapData.rows[y];
-            if (row == null || row.values == null || row.values.Length != mapData.width)
-            {
-                errorMessage = $"Row {y} does not match the map width.";
-                return false;
-            }
-
             for (int x = 0; x < mapData.width; x++)
             {
                 SerializedTile tile = row.values[x];
@@ -322,7 +326,8 @@ public static class PuzzleSolver
             remainingMoves = puzzleSnapshot.remainingMoves,
             consumedMoveMask = puzzleSnapshot.consumedMoveMask,
             obstaclePositions = initialObstaclePositions,
-            canResolveExit = true
+            canResolveExit = true,
+            keyState = puzzleSnapshot.keyState
         };
 
         HashSet<SolverState> visitedStates = new HashSet<SolverState>();
@@ -339,7 +344,7 @@ public static class PuzzleSolver
             ExitCondition exitCondition;
             if (currentState.canResolveExit
                 && puzzleSnapshot.exitConditions.TryGetValue(currentState.playerIndex, out exitCondition)
-                && IsExitConditionMet(exitCondition, currentState.remainingMoves))
+                && IsExitConditionMet(exitCondition, currentState.remainingMoves, currentState.keyState.Phase))
             {
                 return new PuzzleSolveResult
                 {
@@ -455,7 +460,8 @@ public static class PuzzleSolver
             remainingMoves = currentState.remainingMoves - pushCost,
             consumedMoveMask = currentState.consumedMoveMask,
             obstaclePositions = nextObstaclePositions,
-            canResolveExit = false
+            canResolveExit = false,
+            keyState = currentState.keyState
         };
 
         PuzzleRouteStep routeStep = new PuzzleRouteStep(direction, obstaclePosition, true);
@@ -473,10 +479,11 @@ public static class PuzzleSolver
         Dictionary<SolverState, ParentState> parentStates,
         Queue<SolverState> pendingStates)
     {
-        int nextRemainingMoves = currentState.remainingMoves - 1;
+        TileType entryType = puzzleSnapshot.terrainTypes[nextX, nextY];
+        int nextRemainingMoves = currentState.remainingMoves - PuzzleMechanics.GetEntryMoveCost(entryType == TileType.Womhole);
         int nextConsumedMoveMask = currentState.consumedMoveMask;
         int moveBitIndex;
-        if (puzzleSnapshot.terrainTypes[nextX, nextY] == TileType.Move
+        if (entryType == TileType.Move
             && puzzleSnapshot.moveBits.TryGetValue(nextIndex, out moveBitIndex))
         {
             int moveFlag = 1 << moveBitIndex;
@@ -490,16 +497,24 @@ public static class PuzzleSolver
         if (nextRemainingMoves < 0)
             return;
 
+        Vector2Int entry = new Vector2Int(nextX, nextY);
+        Vector2Int destination = puzzleSnapshot.mechanicLayout.ResolveWomhole(entry);
+        Vector2Int previousPosition = new Vector2Int(
+            currentState.playerIndex % puzzleSnapshot.width,
+            currentState.playerIndex / puzzleSnapshot.width);
         SolverState nextState = new SolverState
         {
-            playerIndex = nextIndex,
+            playerIndex = GetIndex(destination.x, destination.y, puzzleSnapshot.width),
             remainingMoves = nextRemainingMoves,
             consumedMoveMask = nextConsumedMoveMask,
             obstaclePositions = currentState.obstaclePositions,
-            canResolveExit = true
+            canResolveExit = true,
+            keyState = puzzleSnapshot.mechanicLayout.MoveKey(
+                currentState.keyState, previousPosition, destination, destination != entry)
         };
 
-        PuzzleRouteStep routeStep = new PuzzleRouteStep(direction, new Vector2Int(nextX, nextY), false);
+        PuzzleRouteStep routeStep = new PuzzleRouteStep(direction, entry, false, destination != entry ? destination : (Vector2Int?)null,
+            currentState.keyState.Phase != PuzzleKeyPhase.Delivered && nextState.keyState.Phase == PuzzleKeyPhase.Delivered);
         EnqueueState(currentState, nextState, routeStep, visitedStates, parentStates, pendingStates);
     }
 
@@ -605,7 +620,7 @@ public static class PuzzleSolver
         return x >= 0 && x < width && y >= 0 && y < height;
     }
 
-    private static bool IsExitConditionMet(ExitCondition exitCondition, int remainingMoves)
+    private static bool IsExitConditionMet(ExitCondition exitCondition, int remainingMoves, PuzzleKeyPhase keyPhase)
     {
         switch (exitCondition)
         {
@@ -615,6 +630,8 @@ public static class PuzzleSolver
                 return remainingMoves % 2 != 0;
             case ExitCondition.EvenOnly:
                 return remainingMoves % 2 == 0;
+            case ExitCondition.KeyRequired:
+                return keyPhase == PuzzleKeyPhase.Delivered;
             default:
                 return false;
         }

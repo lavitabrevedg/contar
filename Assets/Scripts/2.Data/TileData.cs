@@ -5,14 +5,16 @@ public enum TileType
     Exit,
     Move,
     NumberObstacle,
-    Wall
+    Wall,
+    Womhole
 }
 
 public enum ExitCondition
 {
     Free,
     OddOnly,
-    EvenOnly
+    EvenOnly,
+    KeyRequired
 }
 
 [System.Serializable]
@@ -21,6 +23,7 @@ public struct SerializedTile
     public TileType type;
     public int value;
     public ExitCondition exitCondition;
+    public bool hasKey;
 }
 
 [System.Serializable]

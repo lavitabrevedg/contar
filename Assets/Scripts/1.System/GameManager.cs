@@ -16,6 +16,9 @@ public class GameManager : MonoBehaviour
     private PlayerController player;
     private MoveResolver moveResolver;
     private bool isInputBlocked;
+    private bool isDeliveringKey;
+    private Vector2Int actionDirection;
+    public event Action HintRouteLost;
 
     public int CurrentMoveCount => stateModel.MoveCount;
     public MapGenerator MapGenerator => mapGenerator;
@@ -58,6 +61,7 @@ public class GameManager : MonoBehaviour
     public void RegisterPlayer(PlayerController player, Vector2Int startGrid)
     {
         this.player = player;
+        isDeliveringKey = false;
 
         int startMoveCount = 0;
         if (mapGenerator != null && mapGenerator.mapData != null)
@@ -71,12 +75,13 @@ public class GameManager : MonoBehaviour
 
     public void OnSwipe(Vector2Int direction)
     {
-        if (isInputBlocked) return;
+        if (isInputBlocked || isDeliveringKey || mapGenerator.IsHintPreviewPlaying) return;
         if (State != GameState.Playing) return;
         if (player == null) return;
         if (player.IsMoving) return;
         if (direction == Vector2Int.zero) return;
 
+        actionDirection = direction;
         MoveResult result = moveResolver.Resolve(player.GridPosition, direction, CurrentMoveCount);
         if (!result.isAllowed)
         {
@@ -84,7 +89,8 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        stateModel.SpendMoveCount(result.moveCost);
+        if (result.moveCost > 0)
+            stateModel.SpendMoveCount(result.moveCost);
 
         if (result.pushedObstacle != null)
         {
@@ -109,15 +115,35 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        Vector2Int previousGrid = player.GridPosition;
         Vector3 targetWorldPos = mapGenerator.GridToWorld(result.playerTarget.x, result.playerTarget.y);
         Vector2Int landedGrid = result.playerTarget;
         if (audioService != null)
             audioService.PlayMove();
 
-        player.AnimateTo(result.playerTarget, targetWorldPos, () => OnPlayerLanded(landedGrid));
+        player.AnimateTo(result.playerTarget, targetWorldPos, () => OnPlayerLanded(previousGrid, landedGrid));
     }
 
-    private void OnPlayerLanded(Vector2Int grid)
+    private void OnPlayerLanded(Vector2Int previousGrid, Vector2Int entryGrid)
+    {
+        Vector2Int grid = mapGenerator.ResolveWomhole(entryGrid);
+        bool usedWomhole = grid != entryGrid;
+        if (usedWomhole)
+        {
+            mapGenerator.PlayWomholeTravel(player, previousGrid, grid, () => ResolveLanding(grid));
+            return;
+        }
+
+        isDeliveringKey = mapGenerator.TryMoveKey(previousGrid, grid, usedWomhole, () =>
+        {
+            isDeliveringKey = false;
+            ResolveLanding(grid);
+        });
+        if (!isDeliveringKey)
+            ResolveLanding(grid);
+    }
+
+    private void ResolveLanding(Vector2Int grid)
     {
         BaseTile tile = mapGenerator.GetTile(grid.x, grid.y);
         if (tile != null)
@@ -125,6 +151,8 @@ public class GameManager : MonoBehaviour
 
         if (State == GameState.Playing && CurrentMoveCount <= 0)
             Fail();
+        else
+            UpdateHintAfterAction();
     }
 
     public void AddMoveCount(int delta)
@@ -167,7 +195,7 @@ public class GameManager : MonoBehaviour
     public bool TrySolveCurrentState(out PuzzleSolveResult solveResult)
     {
         solveResult = null;
-        if (player == null || mapGenerator == null || State != GameState.Playing || player.IsMoving)
+        if (player == null || mapGenerator == null || State != GameState.Playing || player.IsMoving || isDeliveringKey || isInputBlocked)
             return false;
 
         PuzzleSnapshot puzzleSnapshot;
@@ -299,6 +327,8 @@ public class GameManager : MonoBehaviour
 
         if (State == GameState.Playing && CurrentMoveCount <= 0)
             Fail();
+        else if (result.moveCost > 0)
+            ReplanHint();
     }
 
     private void PlayObstacleBreakSound()
@@ -312,5 +342,25 @@ public class GameManager : MonoBehaviour
         isInputBlocked = false;
         if (State == GameState.Playing && CurrentMoveCount <= 0)
             Fail();
+        else
+            UpdateHintAfterAction();
+    }
+
+    private void UpdateHintAfterAction()
+    {
+        if (mapGenerator.HasActiveHintRoute && !mapGenerator.AdvanceHint(actionDirection))
+            ReplanHint();
+    }
+
+    private void ReplanHint()
+    {
+        if (!mapGenerator.HasActiveHintRoute)
+            return;
+
+        StopHintRoute();
+        if (TrySolveCurrentState(out PuzzleSolveResult solution) && solution.IsSolvable && solution.Route.Count > 0)
+            mapGenerator.GuideHintRoute(solution.Route);
+        else
+            HintRouteLost?.Invoke();
     }
 }

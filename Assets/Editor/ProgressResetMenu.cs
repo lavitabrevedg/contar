@@ -3,6 +3,23 @@ using UnityEngine;
 
 public static class ProgressResetMenu
 {
+    private const string UnlockAllStagesMenu = "contar/Unlock All Stages For Testing";
+
+    [MenuItem(UnlockAllStagesMenu)]
+    private static void ToggleUnlockAllStages()
+    {
+        StageProgressService.UnlockAllStagesForTesting = !StageProgressService.UnlockAllStagesForTesting;
+        if (Application.isPlaying)
+            Object.FindFirstObjectByType<StageSelectPresenter>()?.Refresh();
+    }
+
+    [MenuItem(UnlockAllStagesMenu, true)]
+    private static bool ValidateUnlockAllStagesMenu()
+    {
+        Menu.SetChecked(UnlockAllStagesMenu, StageProgressService.UnlockAllStagesForTesting);
+        return true;
+    }
+
     [MenuItem("contar/Reset Progress To New User Defaults And Upload")]
     private static void ResetProgressToNewUserDefaultsAndUpload()
     {

@@ -9,11 +9,15 @@ public class GameFlowController : MonoBehaviour
     private const int PositiveMoveAndExitTutorialStageIndex = 3;
     private const int NegativeMoveTutorialStageIndex = 4;
     private const int NumberObstacleTutorialStageIndex = 5;
+    private const int WomholeTutorialStageIndex = 28;
+    private const int KeyExitTutorialStageIndex = 31;
     private const string PositiveMoveTutorialCompletedKey = "Tutorial.PositiveMove.Completed";
     private const string NegativeMoveTutorialCompletedKey = "Tutorial.NegativeMove.Completed";
     private const string ExitConditionTutorialCompletedKey = "Tutorial.ExitCondition.Completed";
     private const string NumberObstacleTutorialCompletedKey = "Tutorial.NumberObstacle.Completed";
     private const string SwipeTutorialCompletedKey = "Tutorial.Swipe.Completed";
+    private const string WomholeTutorialCompletedKey = "Tutorial.Womhole.Completed";
+    private const string KeyExitTutorialCompletedKey = "Tutorial.KeyExit.Completed";
     private static readonly HashSet<int> shownExitConditionIntroStages = new HashSet<int>();
 
     public static void ResetTutorialProgress()
@@ -23,6 +27,8 @@ public class GameFlowController : MonoBehaviour
         PlayerPrefs.DeleteKey(NegativeMoveTutorialCompletedKey);
         PlayerPrefs.DeleteKey(ExitConditionTutorialCompletedKey);
         PlayerPrefs.DeleteKey(NumberObstacleTutorialCompletedKey);
+        PlayerPrefs.DeleteKey(WomholeTutorialCompletedKey);
+        PlayerPrefs.DeleteKey(KeyExitTutorialCompletedKey);
         PlayerPrefs.Save();
     }
 
@@ -79,6 +85,8 @@ public class GameFlowController : MonoBehaviour
     private void OnDisable()
     {
         Unbind();
+        isHintUnlocked = false;
+        isShowingAd = false;
         EndHintInteraction(false);
         EndSwipeTutorial(false, false);
         EndTutorial(false);
@@ -155,6 +163,12 @@ public class GameFlowController : MonoBehaviour
         uiPresenter.HintConfirmed += OnHintConfirmed;
         uiPresenter.HintCanceled += OnHintCanceled;
         uiPresenter.TutorialAdvanceRequested += OnTutorialAdvanceRequested;
+        if (gameManager != null)
+        {
+            gameManager.StageCleared += OnStageCleared;
+            gameManager.HintRouteLost += ShowRestartHint;
+        }
+
         if (swipeInputAction != null)
             swipeInputAction.SwipeDetected += OnSwipeDetected;
 
@@ -173,6 +187,12 @@ public class GameFlowController : MonoBehaviour
         uiPresenter.HintConfirmed -= OnHintConfirmed;
         uiPresenter.HintCanceled -= OnHintCanceled;
         uiPresenter.TutorialAdvanceRequested -= OnTutorialAdvanceRequested;
+        if (gameManager != null)
+        {
+            gameManager.StageCleared -= OnStageCleared;
+            gameManager.HintRouteLost -= ShowRestartHint;
+        }
+
         if (swipeInputAction != null)
             swipeInputAction.SwipeDetected -= OnSwipeDetected;
 
@@ -202,9 +222,10 @@ public class GameFlowController : MonoBehaviour
             uiPresenter.SetRestartButtonsInteractable(false);
 
         EndSwipeTutorial(false, false);
-        ResetHintAttempt();
+        EndTutorial(false);
+        ResetHintAttempt(keepUnlock: true);
         gameManager.RestartStage();
-        PlayMapReveal(true);
+        PlayMapReveal(true, isRestart: true);
     }
 
     private void OnLobbyRequested()
@@ -215,6 +236,11 @@ public class GameFlowController : MonoBehaviour
         SceneManager.LoadScene("LobbyScene");
     }
 
+    private void OnStageCleared(int stageIndex)
+    {
+        ResetHintAttempt();
+    }
+
     private void OnHintRequested()
     {
         if (gameManager == null)
@@ -223,10 +249,15 @@ public class GameFlowController : MonoBehaviour
         if (gameManager == null || gameManager.State != GameState.Playing)
             return;
 
-        if (gameManager.IsHintRouteVisible)
+        if (gameManager.MapGenerator.IsHintPreviewPlaying)
+        {
+            gameManager.MapGenerator.SkipHintPreview();
+            RefreshHintAvailability();
             return;
+        }
 
-        gameManager.StopHintRoute();
+        if (isHintInteractionActive || isShowingAd || isMapRevealPlaying || isSwipeTutorialActive || activeTutorialSteps != null)
+            return;
 
         PuzzleSolveResult solveResult;
         if (!gameManager.TrySolveCurrentState(out solveResult))
@@ -234,11 +265,7 @@ public class GameFlowController : MonoBehaviour
 
         if (!solveResult.IsSolvable)
         {
-            pendingHintResult = null;
-            isHintInteractionActive = true;
-            gameManager.SetInputBlocked(true);
-            uiPresenter.ShowHintMessage("Restart Recommended");
-            RefreshHintAvailability();
+            ShowRestartHint();
             return;
         }
 
@@ -280,11 +307,15 @@ public class GameFlowController : MonoBehaviour
         isShowingAd = true;
         uiPresenter.HideHintDialog();
         RefreshHintAvailability();
-        adService.Show(AdPlacement.HintRoute, OnHintAdCompleted);
+        PuzzleSolveResult requestedHint = pendingHintResult;
+        adService.Show(AdPlacement.HintRoute, rewardEarned => OnHintAdCompleted(requestedHint, rewardEarned));
     }
 
-    private void OnHintAdCompleted(bool rewardEarned)
+    private void OnHintAdCompleted(PuzzleSolveResult requestedHint, bool rewardEarned)
     {
+        if (!isShowingAd || pendingHintResult != requestedHint)
+            return;
+
         isShowingAd = false;
         pendingHintResult = null;
 
@@ -292,7 +323,7 @@ public class GameFlowController : MonoBehaviour
         {
             isHintInteractionActive = true;
             if (gameManager != null)
-                gameManager.SetInputBlocked(false);
+                gameManager.SetInputBlocked(true);
 
             uiPresenter.ShowHintMessage("Ad Not Completed");
             RefreshHintAvailability();
@@ -351,14 +382,20 @@ public class GameFlowController : MonoBehaviour
         PuzzleSolveResult solveResult;
         if (!gameManager.TrySolveCurrentState(out solveResult) || !solveResult.IsSolvable)
         {
-            isHintInteractionActive = true;
-            gameManager.SetInputBlocked(true);
-            uiPresenter.ShowHintMessage("Restart Recommended");
-            RefreshHintAvailability();
+            ShowRestartHint();
             return;
         }
 
         gameManager.PlayHintRoute(solveResult.Route);
+    }
+
+    private void ShowRestartHint()
+    {
+        pendingHintResult = null;
+        isHintInteractionActive = true;
+        gameManager.SetInputBlocked(true);
+        uiPresenter.ShowHintMessage("Restart Recommended");
+        RefreshHintAvailability();
     }
 
     private void RefreshHintAvailability()
@@ -368,13 +405,11 @@ public class GameFlowController : MonoBehaviour
 
         bool isPlaying = gameManager != null && gameManager.State == GameState.Playing;
         bool adIsReady = adService != null && adService.IsReady(AdPlacement.HintRoute);
-        bool isHintRouteVisible = gameManager != null && gameManager.IsHintRouteVisible;
         bool isInteractable = isPlaying
             && !isShowingAd
             && !isMapRevealPlaying
             && !isSwipeTutorialActive
             && !isHintInteractionActive
-            && !isHintRouteVisible
             && activeTutorialSteps == null
             && (isHintUnlocked || adIsReady);
         uiPresenter.SetHintButtonState(isPlaying, isInteractable);
@@ -394,9 +429,11 @@ public class GameFlowController : MonoBehaviour
             RefreshHintAvailability();
     }
 
-    private void ResetHintAttempt()
+    private void ResetHintAttempt(bool keepUnlock = false)
     {
-        isHintUnlocked = false;
+        if (!keepUnlock)
+            isHintUnlocked = false;
+
         isShowingAd = false;
         isHintInteractionActive = false;
         pendingHintResult = null;
@@ -426,7 +463,7 @@ public class GameFlowController : MonoBehaviour
         return TryLoadInspectorStage();
     }
 
-    private void PlayMapReveal(bool stageLoaded)
+    private void PlayMapReveal(bool stageLoaded, bool isRestart = false)
     {
         if (gameManager == null)
             ResolveReferences();
@@ -434,9 +471,20 @@ public class GameFlowController : MonoBehaviour
         MapGenerator mapGenerator = gameManager == null ? null : gameManager.MapGenerator;
         if (!stageLoaded || gameManager == null || mapGenerator == null)
         {
+            if (uiPresenter != null)
+                uiPresenter.SetExitConditionIntroPending(false);
+
             CompleteMapReveal();
             return;
         }
+
+        ExitTile exitTile;
+        bool shouldPlayExitIntro = progressService != null
+            && !shownExitConditionIntroStages.Contains(progressService.CurrentStageIndex)
+            && mapGenerator.TryGetExitTile(out exitTile)
+            && PuzzleMechanics.IsParityExit(exitTile.condition);
+        if (uiPresenter != null)
+            uiPresenter.SetExitConditionIntroPending(shouldPlayExitIntro);
 
         RevealExitConditionVisualForPreviouslyShownStage(mapGenerator);
         isMapRevealPlaying = true;
@@ -444,7 +492,7 @@ public class GameFlowController : MonoBehaviour
             uiPresenter.SetRestartButtonsInteractable(false);
 
         gameManager.SetInputBlocked(true);
-        mapGenerator.PlayInitialReveal(CompleteMapReveal);
+        mapGenerator.PlayInitialReveal(CompleteMapReveal, isRestart);
     }
 
     private void RevealExitConditionVisualForPreviouslyShownStage(MapGenerator mapGenerator)
@@ -456,7 +504,7 @@ public class GameFlowController : MonoBehaviour
             return;
 
         ExitTile exitTile;
-        if (mapGenerator.TryGetExitTile(out exitTile) && exitTile.condition != ExitCondition.Free)
+        if (mapGenerator.TryGetExitTile(out exitTile) && PuzzleMechanics.IsParityExit(exitTile.condition))
             exitTile.RevealConditionVisual();
     }
 
@@ -487,7 +535,7 @@ public class GameFlowController : MonoBehaviour
 
         MapGenerator mapGenerator = gameManager.MapGenerator;
         ExitTile exitTile;
-        if (mapGenerator == null || !mapGenerator.TryGetExitTile(out exitTile) || exitTile.condition == ExitCondition.Free)
+        if (mapGenerator == null || !mapGenerator.TryGetExitTile(out exitTile) || !PuzzleMechanics.IsParityExit(exitTile.condition))
             return false;
 
         bool started = uiPresenter.PlayExitConditionIntro(exitTile.condition, exitTile, CompleteStageStart);
@@ -499,6 +547,9 @@ public class GameFlowController : MonoBehaviour
 
     private void CompleteStageStart()
     {
+        if (uiPresenter != null)
+            uiPresenter.SetExitConditionIntroPending(false);
+
         if (TryStartStageTutorial())
             return;
 
@@ -636,33 +687,63 @@ public class GameFlowController : MonoBehaviour
                 tileData => tileData.type == TileType.NumberObstacle,
                 tutorialSteps);
         }
+        else if (stageIndex == WomholeTutorialStageIndex)
+        {
+            AddClosestTileTutorialStep(
+                mapData,
+                TutorialMessage.Womhole,
+                WomholeTutorialCompletedKey,
+                tileData => tileData.type == TileType.Womhole,
+                tutorialSteps);
+        }
+        else if (stageIndex == KeyExitTutorialStageIndex)
+        {
+            AddFirstMatchingTutorialStep(
+                mapData,
+                TutorialMessage.KeyExit,
+                KeyExitTutorialCompletedKey,
+                tileData => tileData.type == TileType.Exit && tileData.exitCondition == ExitCondition.KeyRequired,
+                tutorialSteps);
+        }
 
         return tutorialSteps;
     }
 
     private void AddPositiveMoveTutorialStep(MapData mapData, List<TutorialStep> tutorialSteps)
     {
-        if (PlayerPrefs.GetInt(PositiveMoveTutorialCompletedKey, 0) != 0)
+        AddClosestTileTutorialStep(
+            mapData,
+            TutorialMessage.PositiveMoveTile,
+            PositiveMoveTutorialCompletedKey,
+            tileData => tileData.type == TileType.Move && tileData.value > 0,
+            tutorialSteps);
+    }
+
+    private void AddClosestTileTutorialStep(
+        MapData mapData,
+        TutorialMessage tutorialMessage,
+        string completedKey,
+        System.Predicate<SerializedTile> matchesTile,
+        List<TutorialStep> tutorialSteps)
+    {
+        if (PlayerPrefs.GetInt(completedKey, 0) != 0)
             return;
 
         Vector2Int startPosition;
         if (!TryFindFirstTile(mapData, tileData => tileData.type == TileType.Start, out startPosition))
         {
-            Debug.LogWarning("[GameFlowController] Positive MoveTile tutorial skipped because the start tile is missing.");
+            Debug.LogWarning($"[GameFlowController] Tutorial skipped because the start tile is missing. tutorial={tutorialMessage}");
             return;
         }
 
-        Vector2Int closestMovePosition;
-        if (!TryFindClosestPositiveMoveTile(mapData, startPosition, out closestMovePosition))
+        Vector2Int targetPosition;
+        if (!TryFindClosestTile(mapData, startPosition, matchesTile, out targetPosition))
         {
-            Debug.LogWarning("[GameFlowController] Positive MoveTile tutorial target is missing.");
+            Debug.LogWarning($"[GameFlowController] Tutorial target is missing. tutorial={tutorialMessage}");
             return;
         }
 
-        tutorialSteps.Add(new TutorialStep(
-            TutorialMessage.PositiveMoveTile,
-            closestMovePosition,
-            PositiveMoveTutorialCompletedKey));
+        tutorialSteps.Add(new TutorialStep(tutorialMessage, targetPosition, completedKey));
     }
 
     private void AddExitConditionTutorialStep(MapData mapData, List<TutorialStep> tutorialSteps)
@@ -674,7 +755,7 @@ public class GameFlowController : MonoBehaviour
         SerializedTile exitTileData;
         if (!TryFindFirstTile(
                 mapData,
-                tileData => tileData.type == TileType.Exit && tileData.exitCondition != ExitCondition.Free,
+                tileData => tileData.type == TileType.Exit && PuzzleMechanics.IsParityExit(tileData.exitCondition),
                 out exitPosition,
                 out exitTileData))
         {
@@ -769,13 +850,14 @@ public class GameFlowController : MonoBehaviour
         }
     }
 
-    private static bool TryFindClosestPositiveMoveTile(
+    private static bool TryFindClosestTile(
         MapData mapData,
         Vector2Int startPosition,
-        out Vector2Int closestMovePosition)
+        System.Predicate<SerializedTile> matchesTile,
+        out Vector2Int targetPosition)
     {
-        closestMovePosition = default;
-        bool foundMoveTile = false;
+        targetPosition = default;
+        bool foundTile = false;
         int closestDistance = int.MaxValue;
 
         for (int y = 0; y < mapData.height; y++)
@@ -789,7 +871,7 @@ public class GameFlowController : MonoBehaviour
             for (int x = 0; x < mapData.width && x < row.values.Length; x++)
             {
                 SerializedTile tileData = row.values[x];
-                if (tileData.type != TileType.Move || tileData.value <= 0)
+                if (!matchesTile(tileData))
                     continue;
 
                 int distance = Mathf.Abs(x - startPosition.x) + Mathf.Abs(y - startPosition.y);
@@ -797,12 +879,12 @@ public class GameFlowController : MonoBehaviour
                     continue;
 
                 closestDistance = distance;
-                closestMovePosition = new Vector2Int(x, y);
-                foundMoveTile = true;
+                targetPosition = new Vector2Int(x, y);
+                foundTile = true;
             }
         }
 
-        return foundMoveTile;
+        return foundTile;
     }
 
     private static bool TryFindFirstTile(
