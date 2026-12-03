@@ -3,6 +3,8 @@ using UnityEngine;
 [RequireComponent(typeof(Camera))]
 public class CameraFitter : MonoBehaviour
 {
+    private const int MinimumPortraitColumns = 5;
+
     [Header("References")]
     [SerializeField] private MapGenerator mapGenerator;
     [SerializeField] private Camera targetCamera;
@@ -53,11 +55,16 @@ public class CameraFitter : MonoBehaviour
         float worldHeight = data.height * tileSize + padding * 2f;
 
         float screenAspect = (float)Screen.width / Screen.height;
-        float sizeByHeight = worldHeight / 2f;
+        float sizeByHeight = worldHeight * tiltSizeMultiplier / 2f;
+        if (screenAspect < 1f)
+            worldWidth = Mathf.Max(worldWidth, MinimumPortraitColumns * tileSize);
+        else
+            worldWidth *= tiltSizeMultiplier;
+
         float sizeByWidth = worldWidth / 2f / screenAspect;
 
         targetCamera.orthographic = true;
-        targetCamera.orthographicSize = Mathf.Max(sizeByHeight, sizeByWidth) * tiltSizeMultiplier;
+        targetCamera.orthographicSize = Mathf.Max(sizeByHeight, sizeByWidth);
 
         Vector3 focusPos = new Vector3(
             (data.width - 1) * tileSize * 0.5f,
